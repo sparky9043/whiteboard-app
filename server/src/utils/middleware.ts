@@ -8,4 +8,14 @@ const validateBody = <T>(schema: z.ZodType<T>) => {
   };
 };
 
-export default { validateBody };
+const errorHandler = (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  if (err instanceof Error) {
+    res.status(500).json({
+      error: {
+        message: err.message,
+      }
+    });
+  }
+};
+
+export default { validateBody, errorHandler };
