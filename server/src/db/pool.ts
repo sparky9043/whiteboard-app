@@ -7,7 +7,7 @@ const pool = new Pool({
   database: config.DB_DATABASE,
   password: config.DB_PWD,
   port: config.DB_PORT,
-  ssl: { rejectUnauthorized: false },
+  ssl: config.DB_SSL ? { rejectUnauthorized: false } : false,
 });
 
 export default pool;
