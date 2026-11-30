@@ -6,19 +6,14 @@ import app from "../app.ts";
 import pool from "../db/pool.ts";
 import type { PublicUser } from "../types/users.types.ts";
 import password from "../utils/password.ts";
+import helper from "./helper.ts";
 
 const api = supertest(app);
 
 beforeEach(async () => {
-  await pool.query("TRUNCATE TABLE users;");
+  await helper.resetTable();
 
-  const passwordHash = await password.hash("password123");
-
-  await pool.query(
-    `INSERT INTO users (username, password_hash)
-     VALUES ($1, $3), ($2, $3);`,
-    ["alice", "bob", passwordHash]
-  );
+  await helper.addTwoUsersToTable();
 });
 
 after(async () => {
