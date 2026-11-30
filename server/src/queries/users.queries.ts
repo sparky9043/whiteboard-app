@@ -1,5 +1,5 @@
 import pool from "../db/pool.ts";
-import type { PublicUser } from "../types/users.types.ts";
+import type { NewUserWithPasswordHash, PublicUser } from "../types/users.types.ts";
 
 const getAllUsers = async () => {
   const result = await pool.query<PublicUser>(
@@ -10,4 +10,14 @@ const getAllUsers = async () => {
   return result.rows;
 };
 
-export default { getAllUsers };
+const createUser = async (newUser: NewUserWithPasswordHash) => {
+  const result = await pool.query<PublicUser>(
+    `INSERT INTO users (username, password_hash)
+     VALUES ($1, $2)
+     RETURNING id, username, created_at AS "createdAt";`,
+    [newUser.username, newUser.passwordHash]
+  );
+  return result.rows[0];
+};
+
+export default { getAllUsers, createUser };
