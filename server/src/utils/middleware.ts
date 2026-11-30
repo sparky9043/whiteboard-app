@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import type * as z from "zod";
+import { ZodError } from "zod";
 import logger from "./logger.ts";
 import { HttpError } from "../errors/http.errors.ts";
 
@@ -15,6 +16,17 @@ const errorHandler = (err: unknown, _req: Request, res: Response, next: NextFunc
 
   if (res.headersSent) {
     next(err);
+    return;
+  }
+
+  if (err instanceof ZodError) {
+    res.status(400).json({
+      error: {
+        message: err.issues
+          .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+          .join(", "),
+      }
+    });
     return;
   }
 
