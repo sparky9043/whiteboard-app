@@ -10,6 +10,16 @@ const getAllUsers = async () => {
   return result.rows;
 };
 
+const getUserById = async (id: string): Promise<PublicUser | undefined> => {
+  const result = await pool.query<PublicUser>(
+    `SELECT id, username, created_at AS "createdAt"
+     FROM users
+     WHERE id = $1;`,
+    [id]
+  );
+  return result.rows[0];
+};
+
 const createUser = async (newUser: NewUserWithPasswordHash) => {
   const result = await pool.query<PublicUser>(
     `INSERT INTO users (username, password_hash)
@@ -20,4 +30,4 @@ const createUser = async (newUser: NewUserWithPasswordHash) => {
   return result.rows[0];
 };
 
-export default { getAllUsers, createUser };
+export default { getAllUsers, getUserById, createUser };
