@@ -1,7 +1,11 @@
 import dotenv from 'dotenv';
 
 dotenv.config({
-  path: process.env.NODE_ENV === 'test' ? '.env.test' : '.env',
+  path: process.env.NODE_ENV === 'test'
+    ? '.env.test'
+    : process.env.NODE_ENV === 'dev'
+      ? '.env.dev'
+      : '.env',
 });
 
 const PORT = Number(process.env.PORT) || 3000;
