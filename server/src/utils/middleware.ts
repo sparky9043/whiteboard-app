@@ -21,7 +21,7 @@ const errorHandler = (err: unknown, _req: Request, res: Response, next: NextFunc
     error: {
       message: "Interal Server Error",
     }
-  })
+  });
 };
 
 export default { validateBody, errorHandler };
