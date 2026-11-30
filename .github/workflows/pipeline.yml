@@ -4,13 +4,43 @@ on:
   push:
     branches:
       - main
+  pull_request:          # ADDED: also run on PRs, so you see a pass/fail result before merging
+    branches:
+      - main
 
 jobs:
   deployment_pipeline:
     runs-on: ubuntu-latest
+
+    # ADDED: a temporary Postgres that exists only during this run
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: whiteboard_test      # this database is created automatically
+        ports:
+          - 5432:5432
+        options: >-                         # wait until Postgres is ready before running steps
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    # ADDED: the settings your config.ts reads, in place of a .env.test file
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PWD: postgres
+      DB_DATABASE: whiteboard_test
+      DB_SSL: false
+
     defaults:
       run:
         working-directory: server
+
     steps:
       - uses: actions/checkout@v4
 
@@ -25,6 +55,12 @@ jobs:
 
       - name: Check style
         run: npm run lint
+
+      # ADDED: create the users table in the empty database
+      - name: Create database tables
+        run: psql -h localhost -U postgres -d whiteboard_test -f src/db/schema.sql
+        env:
+          PGPASSWORD: postgres
 
       - name: Run tests
         run: npm test
