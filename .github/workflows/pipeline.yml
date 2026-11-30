@@ -36,6 +36,7 @@ jobs:
       DB_PWD: postgres
       DB_DATABASE: whiteboard_test
       DB_SSL: false
+      JWT_SECRET: ci-only-test-secret
 
     defaults:
       run:
