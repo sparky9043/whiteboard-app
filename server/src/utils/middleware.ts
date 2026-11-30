@@ -2,7 +2,9 @@ import type { Request, Response, NextFunction } from "express";
 import type * as z from "zod";
 import { ZodError } from "zod";
 import logger from "./logger.ts";
-import { BadRequestError, HttpError } from "../errors/http.errors.ts";
+import { HttpError } from "../errors/http.errors.ts";
+
+const BEARER_PREFIX = "Bearer ";
 
 const validateBody = <T>(schema: z.ZodType<T>) => {
   return (req: Request<Record<string, string>, unknown, T>, _res: Response, next: NextFunction) => {
@@ -11,18 +13,19 @@ const validateBody = <T>(schema: z.ZodType<T>) => {
   };
 };
 
-const tokenExtractor = (req: Request, _res: Response, next: NextFunction) => {
-  const tokenBearer = req.get('authorization');
+const tokenExtractor = (req: Request, res: Response, next: NextFunction) => {   // CHANGED: _res → res (used now)
+  const authorization = req.get("authorization");
 
-  if (!tokenBearer || !tokenBearer.startsWith('Bearer ')) {
-    throw new BadRequestError('Token Invalid');
+  let token: string | null = null;
+
+  if (authorization?.startsWith(BEARER_PREFIX)) {
+    // CHANGED: take everything after "Bearer "; an empty result becomes null
+    token = authorization.substring(BEARER_PREFIX.length).trim() || null;
   }
 
-  const extractedToken = tokenBearer.replace('Bearer ', '');
+  res.locals.token = token;   // CHANGED: stored on res.locals; the real header is untouched
 
-  req.headers['authorization'] = extractedToken;
-
-  next();
+  next();   // CHANGED: always continues; rejecting is a separate job for later (requireAuth)
 };
 
 const errorHandler = (err: unknown, _req: Request, res: Response, next: NextFunction) => {
