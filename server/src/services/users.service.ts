@@ -1,7 +1,7 @@
 import usersQueries from "../queries/users.queries.ts";
 import type { NewUser } from "../types/users.types.ts";
 import { NotFoundError } from "../errors/http.errors.ts";
-import pwd from "../utils/pwd.ts";
+import password from "../utils/password.ts";
 
 const getAllUsers = async () => {
   return await usersQueries.getAllUsers();
@@ -18,7 +18,7 @@ const getUserById = async (id: string) => {
 };
 
 const createUser = async (newUser: NewUser) => {
-  const passwordHash = await pwd.hash(newUser.password);
+  const passwordHash = await password.hash(newUser.password);
 
   return await usersQueries.createUser({
     username: newUser.username,

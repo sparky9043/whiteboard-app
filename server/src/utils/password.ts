@@ -1,7 +1,8 @@
 import bcrypt from 'bcrypt';
 
+const SALT_ROUNDS = 10;
+
 const hash = async (rawPassword: string) => {
-  const SALT_ROUNDS = 10;
 
   return await bcrypt.hash(rawPassword, SALT_ROUNDS);
 };

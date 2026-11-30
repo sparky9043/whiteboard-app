@@ -1,18 +1,18 @@
 import { describe, test, beforeEach, after } from "node:test";
 import assert from "node:assert";
 import { randomUUID } from "node:crypto";
-import bcrypt from "bcrypt";
 import supertest from "supertest";
 import app from "../app.ts";
 import pool from "../db/pool.ts";
 import type { PublicUser } from "../types/users.types.ts";
+import password from "../utils/password.ts";
 
 const api = supertest(app);
 
 beforeEach(async () => {
   await pool.query("TRUNCATE TABLE users;");
 
-  const passwordHash = await bcrypt.hash("password123", 10);
+  const passwordHash = await password.hash("password123");
 
   await pool.query(
     `INSERT INTO users (username, password_hash)
@@ -70,7 +70,7 @@ void describe("POST /api/users", () => {
     const savedUser = savedResult.rows[0];
     assert.strictEqual(savedUser.username, "test");
     assert.notStrictEqual(savedUser.password_hash, "password123");
-    assert.strictEqual(await bcrypt.compare("password123", savedUser.password_hash), true);
+    assert.strictEqual(await password.compare("password123", savedUser.password_hash), true);
   });
 });
 
