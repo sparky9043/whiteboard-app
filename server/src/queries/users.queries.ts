@@ -1,5 +1,5 @@
 import pool from "../db/pool.ts";
-import { PublicUser } from "../types/user.types.ts";
+import type { PublicUser } from "../types/users.types.ts";
 
 const getAllUsers = async () => {
   const result = await pool.query<PublicUser>(
