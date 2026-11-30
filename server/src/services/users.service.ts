@@ -1,9 +1,7 @@
-import bcrypt from "bcrypt";
 import usersQueries from "../queries/users.queries.ts";
 import type { NewUser } from "../types/users.types.ts";
 import { NotFoundError } from "../errors/http.errors.ts";
-
-const SALT_ROUNDS = 10;
+import pwd from "../utils/pwd.ts";
 
 const getAllUsers = async () => {
   return await usersQueries.getAllUsers();
@@ -20,7 +18,7 @@ const getUserById = async (id: string) => {
 };
 
 const createUser = async (newUser: NewUser) => {
-  const passwordHash = await bcrypt.hash(newUser.password, SALT_ROUNDS);
+  const passwordHash = await pwd.hash(newUser.password);
 
   return await usersQueries.createUser({
     username: newUser.username,
