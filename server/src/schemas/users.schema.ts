@@ -5,4 +5,9 @@ const NewUserSchema = z.object({
   password: z.string().min(8).max(72),
 });
 
-export { NewUserSchema };
+const LoginSchema = z.object({
+  username: z.string().trim().min(1),
+  password: z.string().min(1),
+});
+
+export { NewUserSchema, LoginSchema };

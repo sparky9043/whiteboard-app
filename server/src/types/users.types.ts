@@ -1,5 +1,5 @@
 import type * as z from 'zod';
-import type { NewUserSchema } from '../schemas/users.schema.ts';
+import type { NewUserSchema, LoginSchema } from '../schemas/users.schema.ts';
 
 export interface PublicUser {
   id: string;
@@ -15,3 +15,11 @@ export interface NewUserWithPasswordHash {
   username: string;
   passwordHash: string;
 }
+
+// A user row including the hash; only used inside the server to check passwords
+export interface UserWithPasswordHash extends PublicUser {
+  passwordHash: string;
+}
+
+// What the client sends in POST /api/login
+export type LoginCredentials = z.infer<typeof LoginSchema>;
