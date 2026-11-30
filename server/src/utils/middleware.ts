@@ -1,20 +1,11 @@
 import type { Request, Response, NextFunction } from "express";
-import { NewUserSchema } from '../schemas/users.schema.ts';
-import type { NewUser } from "../types/users.types.ts";
+import type * as z from "zod";
 
-const newUserValidation = (req: Request<unknown, unknown, NewUser>, _res: Response, next: NextFunction) => {
-  try {
-    const body = req.body;
-
-    const newUser = NewUserSchema.parse(body);
-
-    req.body = newUser;
-
+const validateBody = <T>(schema: z.ZodType<T>) => {
+  return (req: Request<Record<string, string>, unknown, T>, _res: Response, next: NextFunction) => {
+    req.body = schema.parse(req.body);
     next();
-
-  } catch (error) {
-    next(error);
-  }
+  };
 };
 
-export default { newUserValidation };
+export default { validateBody };

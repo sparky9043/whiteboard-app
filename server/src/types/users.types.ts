@@ -1,5 +1,5 @@
-import * as z from 'zod';
-import { NewUserSchema } from '../schemas/users.schema.ts';
+import type * as z from 'zod';
+import type { NewUserSchema } from '../schemas/users.schema.ts';
 
 export interface PublicUser {
   id: string;
