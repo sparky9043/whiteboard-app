@@ -1,0 +1,13 @@
+name: Basic Workflow
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deployment_pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo |
+          "Hello World!"
