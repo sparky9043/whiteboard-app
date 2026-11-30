@@ -1,5 +1,6 @@
 import express from 'express';
 import usersRouter from './routes/users.router.ts';
+import loginRouter from './routes/login.router.ts';
 import middleware from './utils/middleware.ts';
 import morgan from 'morgan';
 
@@ -17,6 +18,7 @@ app.get('/', (_req, res) => {
 });
 
 app.use('/api/users', usersRouter);
+app.use('/api/login', loginRouter);
 
 app.use(middleware.errorHandler);
 

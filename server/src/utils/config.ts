@@ -22,4 +22,6 @@ const DB_USER = process.env.DB_USER;
 
 const DB_SSL = process.env.DB_SSL !== 'false';
 
-export default { PORT, DB_PWD, DB_HOST, DB_PORT, DB_DATABASE, DB_USER, DB_SSL };
+const JWT_SECRET = process.env.JWT_SECRET;
+
+export default { PORT, DB_PWD, DB_HOST, DB_PORT, DB_DATABASE, DB_USER, DB_SSL, JWT_SECRET };
