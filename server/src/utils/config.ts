@@ -4,4 +4,13 @@ dotenv.config();
 
 const PORT = Number(process.env.PORT) || 3000;
 
-export default { PORT };
+const DB_PWD = process.env.DB_PWD;
+
+const DB_HOST = process.env.DB_HOST;
+
+const DB_PORT = Number(process.env.DB_PORT) || 5432;
+
+const DB_USER = process.env.DB_USER;
+
+
+export default { PORT, DB_PWD, DB_HOST, DB_PORT, DB_USER };
