@@ -1,7 +1,7 @@
 import { Router } from "express";
 import usersService from "../services/users.service.ts";
-// import type { NewUser } from "../types/users.types.ts";
 import middleware from "../utils/middleware.ts";
+import { NewUserSchema } from "../schemas/users.schema.ts";
 
 const usersRouter = Router();
 
@@ -10,7 +10,7 @@ usersRouter.get("/", async (_req, res) => {
   res.json(users);
 });
 
-usersRouter.post("/", middleware.newUserValidation, async (req, res) => {
+usersRouter.post("/", middleware.validateBody(NewUserSchema), async (req, res) => {
   const { username, password } = req.body;
   const user = await usersService.createUser({ username, password });
   res.status(201).json(user);
