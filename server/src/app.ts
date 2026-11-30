@@ -5,11 +5,12 @@ import morgan from 'morgan';
 
 const app = express();
 
-app.use(express.json());
-
 if (process.env.NODE_ENV === 'dev') {
   app.use(morgan('dev'));
 }
+
+app.use(express.json());
+
 
 app.get('/', (_req, res) => {
   res.send('ok');
