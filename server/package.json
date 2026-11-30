@@ -6,7 +6,8 @@
   "scripts": {
     "tsc": "tsc",
     "start": "node src/index.ts",
-    "test": "node --test src/tests/**.spec.ts src/tests/**.test.ts"
+    "test": "node --test src/tests/**.spec.ts src/tests/**.test.ts",
+    "lint": "eslint ."
   },
   "keywords": [],
   "author": "",

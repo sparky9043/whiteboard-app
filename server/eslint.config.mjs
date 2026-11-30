@@ -1,6 +1,7 @@
 import eslint from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import { defineConfig } from 'eslint/config';
+import stylistic from '@stylistic/eslint-plugin'
 
 export default defineConfig({
   files: ['**/*.ts'],
