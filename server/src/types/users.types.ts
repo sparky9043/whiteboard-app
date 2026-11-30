@@ -1,3 +1,6 @@
+import * as z from 'zod';
+import { NewUserSchema } from '../schemas/users.schema.ts';
+
 export interface PublicUser {
   id: string;
   username: string;
@@ -5,10 +8,7 @@ export interface PublicUser {
 }
 
 // What the client sends in POST /api/users
-export interface NewUser {
-  username: string;
-  password: string;
-}
+export type NewUser = z.infer<typeof NewUserSchema>;
 
 // What the service passes to the queries file after hashing
 export interface NewUserWithPasswordHash {
