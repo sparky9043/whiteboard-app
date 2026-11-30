@@ -10,7 +10,9 @@ const DB_HOST = process.env.DB_HOST;
 
 const DB_PORT = Number(process.env.DB_PORT) || 5432;
 
+const DB_DATABASE = process.env.DB_DATABASE;
+
 const DB_USER = process.env.DB_USER;
 
 
-export default { PORT, DB_PWD, DB_HOST, DB_PORT, DB_USER };
+export default { PORT, DB_PWD, DB_HOST, DB_PORT, DB_DATABASE, DB_USER };
