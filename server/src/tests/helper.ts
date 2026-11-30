@@ -1,11 +1,11 @@
 import pool from "../db/pool.ts";
 import password from "../utils/password.ts";
 
-const resetTable = async () => {
+const resetDatabase = async () => {
   await pool.query("TRUNCATE TABLE users;");
 };
 
-const addTwoUsersToTable = async () => {
+const seedUsers = async () => {
   const passwordHash = await password.hash("password123");
 
   await pool.query(
@@ -15,4 +15,4 @@ const addTwoUsersToTable = async () => {
   );
 };
 
-export default { resetTable, addTwoUsersToTable };
+export default { resetDatabase, seedUsers };

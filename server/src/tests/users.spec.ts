@@ -11,9 +11,9 @@ import helper from "./helper.ts";
 const api = supertest(app);
 
 beforeEach(async () => {
-  await helper.resetTable();
+  await helper.resetDatabase();
 
-  await helper.addTwoUsersToTable();
+  await helper.seedUsers();
 });
 
 after(async () => {
