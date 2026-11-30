@@ -1,10 +1,5 @@
 import pool from "../db/pool.ts";
-
-export interface PublicUser {
-  id: string;
-  username: string;
-  createdAt: Date;
-}
+import { PublicUser } from "../types/user.types.ts";
 
 const getAllUsers = async () => {
   const result = await pool.query<PublicUser>(
