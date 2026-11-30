@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import type * as z from "zod";
 import logger from "./logger.ts";
+import { HttpError } from "../errors/http.errors.ts";
 
 const validateBody = <T>(schema: z.ZodType<T>) => {
   return (req: Request<Record<string, string>, unknown, T>, _res: Response, next: NextFunction) => {
@@ -17,9 +18,18 @@ const errorHandler = (err: unknown, _req: Request, res: Response, next: NextFunc
     return;
   }
 
+  if (err instanceof HttpError) {
+    res.status(err.status).json({
+      error: {
+        message: err.message,
+      }
+    });
+    return;
+  }
+
   res.status(500).json({
     error: {
-      message: "Interal Server Error",
+      message: "Internal Server Error",
     }
   });
 };
