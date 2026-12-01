@@ -1,12 +1,21 @@
+import axios from "axios";
 import { useState } from "react";
 
 const Login = () => {
-  const handleSubmit = (event: React.SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-  };
-
   const [username, setUsername] = useState<string>("");
   const [password, setPassword] = useState<string>("");
+
+  const handleSubmit = async (event: React.SubmitEvent<HTMLFormElement>) => {
+    try {
+      event.preventDefault();
+      const response = await axios.post('/api/login', { username, password });
+      console.log(response.data);
+    } catch (error) {
+      if (error instanceof Error) {
+        throw new Error(error.message);
+      }
+    }
+  };
 
   return (
     <div>
