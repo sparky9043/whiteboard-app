@@ -2,6 +2,7 @@ import Layout from "./components/Layout";
 import Home from "./pages/Home";
 import type { RouteObject } from "react-router";
 import Login from "./pages/Login";
+import Dashboard from "./pages/Dashboard";
 
 const routes: RouteObject[] = [
   {
@@ -10,7 +11,7 @@ const routes: RouteObject[] = [
     children: [
       { index: true, element: <Home /> },
       { path: 'login', element: <Login /> },
-      { path: 'dashboard', element: <div>dashboard page</div>},
+      { path: 'dashboard', element: <Dashboard />},
     ],
   },
 ];
