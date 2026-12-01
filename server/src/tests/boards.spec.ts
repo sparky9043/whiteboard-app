@@ -13,6 +13,8 @@ beforeEach(async () => {
   await helper.resetDatabase();
 
   await helper.seedUsers();
+
+  await helper.seedBoards();
 });
 
 after(async () => {
