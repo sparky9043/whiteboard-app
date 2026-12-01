@@ -4,15 +4,20 @@ import { useState } from "react";
 const Login = () => {
   const [username, setUsername] = useState<string>("");
   const [password, setPassword] = useState<string>("");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleSubmit = async (event: React.SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setErrorMessage(null);
+    
     try {
-      event.preventDefault();
       const response = await axios.post('/api/login', { username, password });
       console.log(response.data);
     } catch (error) {
-      if (error instanceof Error) {
-        throw new Error(error.message);
+      if (axios.isAxiosError<{ error: { message: string } }>(error) && error.response) {
+        setErrorMessage(error.response.data.error.message);
+      } else {
+        setErrorMessage('Something went wrong. Please try again.');
       }
     }
   };
@@ -20,7 +25,8 @@ const Login = () => {
   return (
     <div>
       <h1>Login</h1>
-      <form onSubmit={handleSubmit}>
+      { errorMessage && <p role="alert">{errorMessage}</p> }
+      <form onSubmit={(e) => void handleSubmit(e)}>
         <div>
           <label htmlFor="username">Username</label>
           <input
