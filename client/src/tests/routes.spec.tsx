@@ -1,13 +1,55 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import routes from "../routes";
 
+const renderAt = (path: string) => {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  render(<RouterProvider router={router} />);
+};
+
 describe('AppRouter', () => {
   it('renders the home page at /', () => {
-    const router = createMemoryRouter(routes, { initialEntries: ['/']});
-
-    render(<RouterProvider router={router} />);
+    renderAt('/');
 
     expect(screen.getByText(/this is the home page/i)).toBeInTheDocument();
+  });
+
+  it('renders the login page at /login', () => {
+    renderAt('/login');
+
+    expect(screen.getByRole('heading', { name: /login/i })).toBeInTheDocument();
+    expect(screen.queryByText(/this is the home page/i)).not.toBeInTheDocument();
+  });
+
+  it.each(['/', '/login'])('shows the nav bar with Home and Login links at %s', (path) => {
+    renderAt(path);
+
+    expect(screen.getByRole('link', { name: /home/i })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: /login/i })).toHaveAttribute('href', '/login');
+  });
+
+  it('marks only the current page link as active', () => {
+    renderAt('/login');
+
+    expect(screen.getByRole('link', { name: /login/i })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: /home/i })).not.toHaveAttribute('aria-current');
+  });
+
+  it('goes to the login page when the Login link is clicked', () => {
+    renderAt('/');
+
+    fireEvent.click(screen.getByRole('link', { name: /login/i }));
+
+    expect(screen.getByRole('heading', { name: /login/i })).toBeInTheDocument();
+    expect(screen.queryByText(/this is the home page/i)).not.toBeInTheDocument();
+  });
+
+  it('goes back to the home page when the Home link is clicked', () => {
+    renderAt('/login');
+
+    fireEvent.click(screen.getByRole('link', { name: /home/i }));
+
+    expect(screen.getByText(/this is the home page/i)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /login/i })).not.toBeInTheDocument();
   });
 });
