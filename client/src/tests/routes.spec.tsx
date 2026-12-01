@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import routes from "../routes";
+import userEvent from '@testing-library/user-event';
 
 const renderAt = (path: string) => {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
@@ -35,19 +36,19 @@ describe('AppRouter', () => {
     expect(screen.getByRole('link', { name: /home/i })).not.toHaveAttribute('aria-current');
   });
 
-  it('goes to the login page when the Login link is clicked', () => {
+  it('goes to the login page when the Login link is clicked', async () => {
     renderAt('/');
 
-    fireEvent.click(screen.getByRole('link', { name: /login/i }));
+    await userEvent.click(screen.getByRole('link', { name: /login/i }));
 
     expect(screen.getByRole('heading', { name: /login/i })).toBeInTheDocument();
     expect(screen.queryByText(/this is the home page/i)).not.toBeInTheDocument();
   });
 
-  it('goes back to the home page when the Home link is clicked', () => {
+  it('goes back to the home page when the Home link is clicked', async () => {
     renderAt('/login');
 
-    fireEvent.click(screen.getByRole('link', { name: /home/i }));
+    await userEvent.click(screen.getByRole('link', { name: /home/i }));
 
     expect(screen.getByText(/this is the home page/i)).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /login/i })).not.toBeInTheDocument();
