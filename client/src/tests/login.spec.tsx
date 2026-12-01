@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from '@testing-library/user-event';
 import Login from "../pages/Login";
 
 describe('Login page', () => {
@@ -17,11 +18,11 @@ describe('Login page', () => {
     expect(screen.getByLabelText(/password/i)).toHaveValue('');
   });
 
-  it('updates the fields as the user types', () => {
+  it('updates the fields as the user types', async () => {
     render(<Login />);
 
-    fireEvent.change(screen.getByLabelText(/username/i), { target: { value: 'alice' } });
-    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'password123' } });
+    await userEvent.type(screen.getByLabelText(/username/i), 'alice');
+    await userEvent.type(screen.getByLabelText(/password/i), 'password123');
 
     expect(screen.getByLabelText(/username/i)).toHaveValue('alice');
     expect(screen.getByLabelText(/password/i)).toHaveValue('password123');
