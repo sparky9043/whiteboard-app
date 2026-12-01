@@ -8,6 +8,7 @@ import Home from "../pages/Home";
 
 afterEach(() => {
   vi.restoreAllMocks();
+  localStorage.clear();
 });
 
 const renderLogin = () => {
@@ -94,11 +95,10 @@ describe('Login page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid username or password');
   });
 
-  // ADDED
-  it.skip('shows a general error message when the server cannot be reached', async () => {
+  it('shows a general error message when the server cannot be reached', async () => {
     vi.spyOn(axios, 'post').mockRejectedValueOnce(new AxiosError('Network Error'));
     const user = userEvent.setup();
-    render(<Login />);
+    renderLogin();
 
     await user.click(screen.getByRole('button', { name: /log in/i }));
 
