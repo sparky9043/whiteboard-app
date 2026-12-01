@@ -1,5 +1,6 @@
 import axios from "axios";
 import { useState } from "react";
+import usersService from "../services/users.service";
 
 const Login = () => {
   const [username, setUsername] = useState<string>("");
@@ -11,7 +12,7 @@ const Login = () => {
     setErrorMessage(null);
     
     try {
-      const response = await axios.post('/api/login', { username, password });
+      const response = await usersService.login({ username, password });
       console.log(response.data);
     } catch (error) {
       if (axios.isAxiosError<{ error: { message: string } }>(error) && error.response) {
