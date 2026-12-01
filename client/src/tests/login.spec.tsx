@@ -136,7 +136,7 @@ describe('Login page', () => {
     await user.type(screen.getByLabelText(/password/i), 'password123');
     await user.click(screen.getByRole('button', { name: /log in/i }));
 
-    expect(screen.getByText(/dashboard page/i)).toBeInTheDocument();
+    expect(await screen.findByText(/dashboard page/i)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/dashboard');
   });
 
@@ -157,9 +157,9 @@ describe('Login page', () => {
     await user.type(screen.getByLabelText(/password/i), 'wrongpassword');
     await user.click(screen.getByRole('button', { name: /log in/i }));
 
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid username or password');
     expect(localStorage.getItem('loggedInUser')).toBeNull();
     expect(router.state.location.pathname).toBe('/login');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid username or password');
   });
 });
 
