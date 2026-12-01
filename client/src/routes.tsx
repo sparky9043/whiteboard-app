@@ -9,7 +9,8 @@ const routes: RouteObject[] = [
     element: <Layout />,
     children: [
       { index: true, element: <Home /> },
-      { path: 'login', element: <Login /> }
+      { path: 'login', element: <Login /> },
+      { path: 'dashboard', element: <div>dashboard page</div>},
     ],
   },
 ];
