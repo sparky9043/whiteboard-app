@@ -104,5 +104,39 @@ describe('Login page', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/something went wrong/i);
   });
+
+  it('saves the logged-in user to localStorage', async () => {
+    vi.spyOn(axios, 'post').mockResolvedValueOnce({
+      data: { token: 'fake-token', id: '1', username: 'alice' }
+    });
+    const user = userEvent.setup();
+    renderLogin();
+
+    await user.type(screen.getByLabelText(/username/i), 'alice');
+    await user.type(screen.getByLabelText(/password/i), 'password123');
+    await user.click(screen.getByRole('button', { name: /log in/i }));
+
+    expect(JSON.parse(localStorage.getItem('loggedInUser') ?? 'null')).toEqual({
+      token: 'fake-token',
+      id: '1',
+      username: 'alice',
+    });
+  });
+
+  it('renders the dashboard page and the /dashboard path', async () => {
+    vi.spyOn(axios, 'post').mockResolvedValueOnce({
+      data: { token: 'fake-token', id: '1', username: 'alice' }
+    });
+    const user = userEvent.setup();
+    const router = renderLogin();
+
+    await user.type(screen.getByLabelText(/username/i), 'alice');
+    await user.type(screen.getByLabelText(/password/i), 'password123');
+    await user.click(screen.getByRole('button', { name: /log in/i }));
+
+    expect(screen.getByText(/dashboard page/i)).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/dashboard');
+  });
+
 });
 
