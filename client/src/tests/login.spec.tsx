@@ -2,9 +2,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from '@testing-library/user-event';
 import axios, { AxiosError } from "axios";
 import type { AxiosResponse } from "axios";
-import Login from "../pages/Login";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import Home from "../pages/Home";
+import routes from "../routes";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -12,20 +11,7 @@ afterEach(() => {
 });
 
 const renderLogin = () => {
-  const router = createMemoryRouter([
-    {
-      path: '/',
-      element: <Home />,
-    },
-    {
-      path: '/login',
-      element: <Login />,
-    },
-    {
-      path: '/dashboard',
-      element: <div>dashboard page</div>,
-    }
-  ], { initialEntries: ['/login']});
+  const router = createMemoryRouter(routes, { initialEntries: ['/login']});
 
   render(<RouterProvider router={router} />);
   return router;
