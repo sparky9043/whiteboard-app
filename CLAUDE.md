@@ -5,8 +5,9 @@ are not obvious from the code. Keep it up to date when a decision changes or a p
 
 ## Project
 
-A live collaborative whiteboard web app (eventually for teachers and students). Right now only the
-backend exists, in `server/`. `client/` is an empty placeholder for a future React + Vite frontend.
+A live collaborative whiteboard web app (eventually for teachers and students). The backend is in
+`server/`. `client/` holds the React + Vite frontend: tooling (lint, tests, build, API proxy) is set
+up, but the UI is still a placeholder `App` that renders "Hello World".
 
 The owner is learning as they build. Explain the reasoning behind suggestions, keep solutions
 simple, and build one small feature at a time.
@@ -18,13 +19,14 @@ simple, and build one small feature at a time.
   reviewing their code. Only change files or open a PR when they say so.
 - **All changes go through pull requests into `main`.** Never commit directly to `main`.
   Start each change from the latest `main`.
-- **Before pushing:** `npm run lint`, `npx tsc` and `npm run test` must pass (run in `server/`).
+- **Before pushing:** in `server/`, `npm run lint`, `npx tsc` and `npm run test` must pass; in
+  `client/`, `npm run lint`, `npx tsc -b`, `npm run test` and `npm run build` must pass.
 - **Verify behaviour, don't assume it.** Run the code against a real Postgres where possible,
   and report what was actually observed (status codes, responses), including failures.
 - **Keep it simple.** Prefer the smallest working version; avoid new libraries unless needed.
 - Scan the latest `main` before reviewing; the owner often commits their own changes directly.
 
-## Commands (run in `server/`)
+## Server commands (run in `server/`)
 
 | Command | What it does |
 |---|---|
@@ -35,6 +37,34 @@ simple, and build one small feature at a time.
 | `npm run lint` | ESLint |
 | `npx tsc` | Type-check only (`noEmit`; there is no build step) |
 
+## Client (`client/`)
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Vite dev server; proxies `/api` to the backend at `http://localhost:3000` |
+| `npm run test` | Vitest, runs once (`vitest run`) |
+| `npm run test:watch` | Vitest in watch mode |
+| `npm run lint` | ESLint |
+| `npx tsc -b` | Type-check (project references: `tsconfig.app.json` + `tsconfig.node.json`) |
+| `npm run build` | `tsc -b && vite build` into `dist/` |
+| `npm run preview` | Serve the built `dist/` |
+
+- React 19, Vite 8, TypeScript (`strict: true` in `tsconfig.app.json`). Files are `.tsx`/`.ts`.
+- `tsconfig.app.json` covers `src/` (types `vite/client`, `vitest/globals`); `tsconfig.node.json`
+  covers `vite.config.ts` and `vitest.config.ts`. A new root-level `.ts` config file must be added
+  to `tsconfig.node.json` `include`, or type-checked linting fails with "not found by the project
+  service".
+- Tests: Vitest + jsdom + Testing Library + jest-dom, configured in `vitest.config.ts` (separate
+  from `vite.config.ts`, so Vite settings like the proxy don't apply to tests). `globals: true`, so
+  `describe`/`it`/`expect` need no import. Setup in `src/tests/setup.ts` (jest-dom matchers,
+  `cleanup()` after each test). Tests live in `src/tests/<name>.spec.tsx`.
+- ESLint (`eslint.config.js`, plain `.js` works because `package.json` has `"type": "module"`)
+  mirrors `server/eslint.config.mjs`: `recommendedTypeChecked` with `projectService`,
+  `@stylistic/semi`, the same rule overrides, plus the React Hooks / React Refresh plugins and
+  browser globals. Lints `**/*.{ts,tsx}`, including the config files; ignores `dist`.
+- Semicolons are required in `.ts`/`.tsx` (`npm run lint -- --fix` adds missing ones).
+- The client has no CI job yet (CI only runs `server/`).
+
 ## Stack
 
 - Node 22 runs `.ts` files directly (type stripping). No build step, no `tsx`.
@@ -42,7 +72,7 @@ simple, and build one small feature at a time.
   routes or middleware).
 - PostgreSQL via `pg` with raw, parameterized SQL (no ORM). Production DB is Supabase.
 - Zod 4 (`import * as z from 'zod'`), bcrypt, jsonwebtoken, dotenv, morgan.
-- Tests: Node's built-in test runner (`node:test`) + supertest. Not Vitest.
+- Tests: Node's built-in test runner (`node:test`) + supertest. Not Vitest (Vitest is client-only).
 - ESLint with typescript-eslint type-checked rules and `@stylistic/semi`.
 
 ## TypeScript gotchas (because Node strips types at runtime)
@@ -167,6 +197,8 @@ server/src/
   DB variables plus `DB_SSL=false` and a throwaway `JWT_SECRET` in `env:`, runs `npm ci`, lint,
   `psql -f src/db/schema.sql`, then `npm test`. There is no `.env.test` in CI.
 - New tables must be in `schema.sql` or CI tests will fail.
+- Only `server/` is checked. Planned: a separate `client` job in the same `pipeline.yml`
+  (no Postgres; `npm ci`, lint, `tsc -b`, test, build in `client/`).
 
 ## Current API
 
@@ -193,7 +225,8 @@ sees strokes appear live. HTTP loads existing state; Socket.IO carries live chan
 3. **Socket.IO**: attach to the HTTP server in `index.ts`; `board:join` (rooms),
    `stroke:create` → save via the same service → broadcast `stroke:created`. Tests with
    `socket.io-client`.
-4. **Frontend** in `client/`: React + Vite + TS, react-konva, socket.io-client.
+4. **Frontend** in `client/`: React + Vite + TS, react-konva, socket.io-client. Tooling done
+   (Vite, Vitest + Testing Library, ESLint, `/api` proxy); UI not started.
 5. **Polish**: live stroke previews, undo own stroke, clear board, presence, colors/widths.
 6. **Later**: auth on boards, teacher/student roles (per-board membership), classrooms.
 
