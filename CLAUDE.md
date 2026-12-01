@@ -6,8 +6,8 @@ are not obvious from the code. Keep it up to date when a decision changes or a p
 ## Project
 
 A live collaborative whiteboard web app (eventually for teachers and students). The backend is in
-`server/`. `client/` holds the React + Vite frontend: tooling (lint, tests, build, API proxy) is set
-up, but the UI is still a placeholder `App` that renders "Hello World".
+`server/`. `client/` holds the React + Vite frontend: a nav bar, a placeholder home page, and a
+login page that posts to `/api/login` (the token is not stored yet). No board UI yet.
 
 The owner is learning as they build. Explain the reasoning behind suggestions, keep solutions
 simple, and build one small feature at a time.
@@ -50,14 +50,12 @@ simple, and build one small feature at a time.
 | `npm run preview` | Serve the built `dist/` |
 
 - React 19, Vite 8, TypeScript (`strict: true` in `tsconfig.app.json`). Files are `.tsx`/`.ts`.
+  Runtime deps: `react-router` (v8, **Data mode**, not Framework mode) and `axios`.
+- Vite DevTools was removed from `vite.config.ts` and `package.json` on purpose; don't re-add it.
 - `tsconfig.app.json` covers `src/` (types `vite/client`, `vitest/globals`); `tsconfig.node.json`
   covers `vite.config.ts` and `vitest.config.ts`. A new root-level `.ts` config file must be added
   to `tsconfig.node.json` `include`, or type-checked linting fails with "not found by the project
   service".
-- Tests: Vitest + jsdom + Testing Library + jest-dom, configured in `vitest.config.ts` (separate
-  from `vite.config.ts`, so Vite settings like the proxy don't apply to tests). `globals: true`, so
-  `describe`/`it`/`expect` need no import. Setup in `src/tests/setup.ts` (jest-dom matchers,
-  `cleanup()` after each test). Tests live in `src/tests/<name>.spec.tsx`.
 - ESLint (`eslint.config.js`, plain `.js` works because `package.json` has `"type": "module"`)
   mirrors `server/eslint.config.mjs`: `recommendedTypeChecked` with `projectService`,
   `@stylistic/semi`, the same rule overrides, plus the React Hooks / React Refresh plugins and
@@ -65,7 +63,67 @@ simple, and build one small feature at a time.
 - Semicolons are required in `.ts`/`.tsx` (`npm run lint -- --fix` adds missing ones).
 - CI runs the client's lint and tests (see CI below).
 
-## Stack
+### Client structure
+
+```text
+client/src/
+├── main.tsx               # createRoot + <RouterProvider router={AppRouter} /> (from 'react-router/dom')
+├── AppRouter.tsx          # createBrowserRouter(routes)
+├── routes.tsx             # the route list (RouteObject[]), shared by the app and the tests
+├── components/            # Layout.tsx (NavBar + <main><Outlet /></main>), NavBar.tsx (NavLinks)
+├── pages/                 # one component per route: Home.tsx, Login.tsx
+├── services/<name>.service.ts   # HTTP calls via axios (auth.service.ts: login)
+├── types/<name>.types.ts        # LoginCredentials, LoginResponse
+├── index.css              # small CSS reset
+└── tests/                 # <name>.spec.tsx, setup.ts
+```
+
+- Routes: `/` renders `Layout`; children are `{ index: true, element: <Home /> }` and
+  `{ path: 'login', element: <Login /> }` (child paths have no leading slash). New pages go in
+  `pages/` and are added as children of the layout route.
+- `routes.tsx` is separate from `AppRouter.tsx` because `react-refresh/only-export-components`
+  fails lint when a `.tsx` file exports both components and other values; it also lets tests
+  build a memory router from the same routes.
+- Use `<NavLink>`/`<Link>` for navigation (no full reload). `NavLink` sets `aria-current="page"`
+  on the active link; `NavLink to="/"` is only active on `/` itself.
+- **Flow: page → service.** Pages hold state and UI; services make the HTTP request and return
+  `response.data` typed with `axios.post<T>` (pages never read axios response objects). Same idea
+  as the server's "types enter at the queries layer".
+- Forms use controlled inputs (`useState`) with `<label htmlFor>` + `id`. Submit handlers are
+  `async` and attached as `onSubmit={(e) => void handleSubmit(e)}` (required by
+  `@typescript-eslint/no-misused-promises`). They call `event.preventDefault()` first.
+- Errors: never rethrow inside an event handler's `catch` (nothing catches it). Store a message in
+  state and render it in `<p role="alert">`. Server errors are read with
+  `axios.isAxiosError<{ error: { message: string } }>(error) && error.response` →
+  `error.response.data.error.message`; anything else shows a generic "Something went wrong" message.
+- Client types are separate copies of the server's (e.g. `LoginCredentials`); keep them in sync by hand.
+- Use `React.SubmitEvent<HTMLFormElement>` for form submit events (`FormEvent` is deprecated in
+  React 19's types).
+
+### Client testing
+
+- Vitest + jsdom + Testing Library + jest-dom + `@testing-library/user-event`, configured in
+  `vitest.config.ts` (separate from `vite.config.ts`, so the proxy doesn't apply to tests).
+  `globals: true`, so `describe`/`it`/`expect`/`vi` need no import. `src/tests/setup.ts` adds
+  jest-dom matchers and runs `cleanup()` after each test.
+- One spec file per page or feature in `src/tests/`: `routes.spec.tsx` (which URL shows which
+  page, nav links, navigation), `login.spec.tsx` (form, typing, submit outcomes).
+- Test what the user sees: query by role, label or text (`getByRole`, `getByLabelText`); use
+  `findBy...` (awaited) for things that appear after a request, `queryBy...` to assert absence.
+- User actions: `const user = userEvent.setup()` before `render`, then `await user.type/click`.
+- Routing tests render `createMemoryRouter(routes, { initialEntries: [path] })` via a `renderAt`
+  helper, not the browser router.
+- **No real network in tests.** Fake requests with `vi.spyOn(axios, 'post')` +
+  `mockResolvedValueOnce` / `mockRejectedValueOnce`, with `afterEach(() => vi.restoreAllMocks())`.
+  Don't use `vi.mock('axios')`: it fakes `axios.isAxiosError` too, breaking error handling. For
+  server errors, reject with a real `new AxiosError(msg, code, undefined, undefined, response)`.
+  Spying works through the service layer because every file shares the same `axios` object.
+- Check a new test by breaking the code on purpose: it should fail when the behaviour it covers
+  is removed.
+- Canvas drawing (react-konva) can't be tested in jsdom; keep stroke logic in plain functions and
+  test those.
+
+## Server stack
 
 - Node 22 runs `.ts` files directly (type stripping). No build step, no `tsx`.
 - Express 5 (async errors are forwarded to the error handler automatically; no try/catch needed in
@@ -167,6 +225,12 @@ server/src/
   Planned: `requireAuth` (verifies, throws 401) on protected routes only.
 - The owner wants features built **without auth first**, designed so auth can be added later
   without breaking anything (see Roadmap).
+- **Client token storage (recommended plan, not built or final yet):** after login, store
+  `{ token, id, username }` in `localStorage` under one key, through a single module
+  (save/load/clear) that nothing else bypasses, keep the logged-in user in React state, then `navigate('/', { replace: true })`.
+  Clear the user and go to `/login` on a 401; add a Logout button. Before real teachers/students
+  use the app, move to httpOnly cookies (server sets the cookie; only that module and the server
+  change). Never use `dangerouslySetInnerHTML` (XSS could read the token).
 
 ## Environments and config
 
@@ -179,7 +243,7 @@ server/src/
   Tests truncate tables, so running tests wipes dev data. **Never point tests at Supabase.**
 - Supabase has RLS enabled on `users`; the backend connects as the table owner, so it's unaffected.
 
-## Testing
+## Server testing
 
 - Tests hit a real Postgres. `tests/helper.ts`: `resetDatabase()` (truncate) and `seedUsers()`
   (alice and bob, both `password123`, inserted directly with a hash). Called in `beforeEach`;
@@ -226,8 +290,10 @@ sees strokes appear live. HTTP loads existing state; Socket.IO carries live chan
 3. **Socket.IO**: attach to the HTTP server in `index.ts`; `board:join` (rooms),
    `stroke:create` → save via the same service → broadcast `stroke:created`. Tests with
    `socket.io-client`.
-4. **Frontend** in `client/`: React + Vite + TS, react-konva, socket.io-client. Tooling done
-   (Vite, Vitest + Testing Library, ESLint, `/api` proxy); UI not started.
+4. **Frontend** in `client/`: React + Vite + TS, React Router (Data mode), axios, react-konva,
+   socket.io-client. Done: tooling, layout + nav bar, login form calling `/api/login` with error
+   messages. Next: store the user/token and redirect after login, then logged-in nav
+   (username + Logout), then board pages.
 5. **Polish**: live stroke previews, undo own stroke, clear board, presence, colors/widths.
 6. **Later**: auth on boards, teacher/student roles (per-board membership), classrooms.
 
