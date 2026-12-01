@@ -3,7 +3,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import routes from "../routes";
 
 describe('AppRouter', () => {
-  it('true is true', () => {
+  it('renders the home page at /', () => {
     const router = createMemoryRouter(routes, { initialEntries: ['/']});
 
     render(<RouterProvider router={router} />);
