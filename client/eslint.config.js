@@ -42,6 +42,5 @@ export default defineConfig([
         { argsIgnorePattern: '^_' },
       ],
     },
-    ignores: ["**.config.ts",]
   },
 ])

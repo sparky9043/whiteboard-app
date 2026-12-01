@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import App from '../App';
 
 describe('App component', () => {
-  it('renders the Vite + React heading', () => {
+  it('renders the Hello World div', () => {
     render(<App />);
     expect(screen.getByText(/Hello World/i)).toBeInTheDocument();
   });
