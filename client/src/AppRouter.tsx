@@ -1,11 +1,6 @@
 import { createBrowserRouter } from "react-router";
-import Home from "./pages/Home";
+import routes from "./routes";
 
-const AppRouter = createBrowserRouter([
-  {
-    path: '/',
-    element: <Home />,
-  },
-]);
+const AppRouter = createBrowserRouter(routes);
 
 export default AppRouter;
