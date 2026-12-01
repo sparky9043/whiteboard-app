@@ -1,6 +1,12 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from '@testing-library/user-event';
+import axios, { AxiosError } from "axios";
+import type { AxiosResponse } from "axios";
 import Login from "../pages/Login";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('Login page', () => {
   it('shows a username field, a password field and a submit button', () => {
@@ -29,11 +35,51 @@ describe('Login page', () => {
     expect(screen.getByLabelText(/password/i)).toHaveValue('password123');
   });
 
-  it('does not reload the page when the form is submitted', () => {
-    render(<Login />);
-    const form = screen.getByRole('button', { name: /log in/i }).closest('form')!;
+  it('sends the username and password to /api/login', async () => {
+    const postSpy = vi.spyOn(axios, 'post').mockResolvedValueOnce({
+      data: { token: 'fake-token', id: '1', username: 'alice' },
+    });
 
-    // fireEvent returns false when the handler called event.preventDefault()
-    expect(fireEvent.submit(form)).toBe(false);
+    const user = userEvent.setup();
+    render(<Login />);
+
+    await user.type(screen.getByLabelText(/username/i), 'alice');
+    await user.type(screen.getByLabelText(/password/i), 'password123');
+    await user.click(screen.getByRole('button', { name: /log in/i }));
+
+    expect(postSpy).toHaveBeenCalledWith('/api/login', {
+      username: 'alice',
+      password: 'password123',
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows the error message from the server when login fails', async () => {
+    const response = {
+      status: 401,
+      data: { error: { message: 'Invalid username or password' } },
+    } as AxiosResponse;
+    vi.spyOn(axios, 'post').mockRejectedValueOnce(
+      new AxiosError('Request failed with status code 401', '401', undefined, undefined, response)
+    );
+    const user = userEvent.setup();
+    render(<Login />);
+
+    await user.type(screen.getByLabelText(/username/i), 'alice');
+    await user.type(screen.getByLabelText(/password/i), 'wrongpassword');
+    await user.click(screen.getByRole('button', { name: /log in/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid username or password');
+  });
+
+  // ADDED
+  it('shows a general error message when the server cannot be reached', async () => {
+    vi.spyOn(axios, 'post').mockRejectedValueOnce(new AxiosError('Network Error'));
+    const user = userEvent.setup();
+    render(<Login />);
+
+    await user.click(screen.getByRole('button', { name: /log in/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/something went wrong/i);
   });
 });
