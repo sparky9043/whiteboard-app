@@ -63,7 +63,7 @@ simple, and build one small feature at a time.
   `@stylistic/semi`, the same rule overrides, plus the React Hooks / React Refresh plugins and
   browser globals. Lints `**/*.{ts,tsx}`, including the config files; ignores `dist`.
 - Semicolons are required in `.ts`/`.tsx` (`npm run lint -- --fix` adds missing ones).
-- The client has no CI job yet (CI only runs `server/`).
+- CI runs the client's lint and tests (see CI below).
 
 ## Stack
 
@@ -192,13 +192,14 @@ server/src/
 
 ## CI (`.github/workflows/pipeline.yml`)
 
-- Runs on push to `main` and on PRs into `main`.
-- Starts a `postgres:16` service container (`whiteboard_test`, user/password `postgres`), sets the
+- Runs on push to `main` and on PRs into `main`. Two jobs: `deployment_pipeline` (server) and
+  `client`.
+- The server job starts a `postgres:16` service container (`whiteboard_test`, user/password `postgres`), sets the
   DB variables plus `DB_SSL=false` and a throwaway `JWT_SECRET` in `env:`, runs `npm ci`, lint,
   `psql -f src/db/schema.sql`, then `npm test`. There is no `.env.test` in CI.
 - New tables must be in `schema.sql` or CI tests will fail.
-- Only `server/` is checked. Planned: a separate `client` job in the same `pipeline.yml`
-  (no Postgres; `npm ci`, lint, `tsc -b`, test, build in `client/`).
+- A second job, `client`, runs in parallel in `client/` (no database): `npm ci`, `npm run lint`,
+  `npm test`. Not yet in CI: `npx tsc -b` and `npm run build`.
 
 ## Current API
 
