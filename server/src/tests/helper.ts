@@ -2,7 +2,7 @@ import pool from "../db/pool.ts";
 import password from "../utils/password.ts";
 
 const resetDatabase = async () => {
-  await pool.query("TRUNCATE TABLE users;");
+  await pool.query("TRUNCATE TABLE users CASCADE;");
 };
 
 const seedUsers = async () => {
