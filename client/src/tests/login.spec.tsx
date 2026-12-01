@@ -19,10 +19,11 @@ describe('Login page', () => {
   });
 
   it('updates the fields as the user types', async () => {
+    const user = userEvent.setup();
     render(<Login />);
 
-    await userEvent.type(screen.getByLabelText(/username/i), 'alice');
-    await userEvent.type(screen.getByLabelText(/password/i), 'password123');
+    await user.type(screen.getByLabelText(/username/i), 'alice');
+    await user.type(screen.getByLabelText(/password/i), 'password123');
 
     expect(screen.getByLabelText(/username/i)).toHaveValue('alice');
     expect(screen.getByLabelText(/password/i)).toHaveValue('password123');
