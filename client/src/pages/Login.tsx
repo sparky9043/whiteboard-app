@@ -1,11 +1,14 @@
 import axios from "axios";
 import { useState } from "react";
 import usersService from "../services/auth.service";
+import userStorage from "../utils/userStorage";
+import { useNavigate } from "react-router";
 
 const Login = () => {
   const [username, setUsername] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const navigate = useNavigate();
 
   const handleSubmit = async (event: React.SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -13,7 +16,9 @@ const Login = () => {
     
     try {
       const user = await usersService.login({ username, password });
-      console.log(user);
+      userStorage.saveUser(user);
+      void navigate('/dashboard', { replace: true });
+      
     } catch (error) {
       if (axios.isAxiosError<{ error: { message: string } }>(error) && error.response) {
         setErrorMessage(error.response.data.error.message);
