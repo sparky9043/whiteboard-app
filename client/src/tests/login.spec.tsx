@@ -82,9 +82,11 @@ describe('Login page', () => {
       status: 401,
       data: { error: { message: 'Invalid username or password' } },
     } as AxiosResponse;
+
     vi.spyOn(axios, 'post').mockRejectedValueOnce(
       new AxiosError('Request failed with status code 401', '401', undefined, undefined, response)
     );
+    
     const user = userEvent.setup();
     renderLogin();
 
@@ -138,5 +140,26 @@ describe('Login page', () => {
     expect(router.state.location.pathname).toBe('/dashboard');
   });
 
+  it('stays on login page and local storage is empty if user credential is bad', async () => {
+    const response = {
+      status: 401,
+      data: { error: { message: 'Invalid username or password' } },
+    } as AxiosResponse;
+
+    vi.spyOn(axios, 'post').mockRejectedValueOnce(
+      new AxiosError('Request failed with status code 401', '401', undefined, undefined, response)
+    );
+
+    const user = userEvent.setup();
+    const router = renderLogin();
+
+    await user.type(screen.getByLabelText(/username/i), 'alice');
+    await user.type(screen.getByLabelText(/password/i), 'wrongpassword');
+    await user.click(screen.getByRole('button', { name: /log in/i }));
+
+    expect(localStorage.getItem('loggedInUser')).toBeNull();
+    expect(router.state.location.pathname).toBe('/login');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid username or password');
+  });
 });
 
