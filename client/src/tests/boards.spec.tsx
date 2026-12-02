@@ -37,7 +37,7 @@ const bobBoards: Board[] = [
   { id: 'a1b2c3d4-0003-4000-8000-000000000003', title: "Bob's music board", ownerId: bobId, createdAt: '2026-12-01T12:00:00.000Z' },
 ];
 
-// The same format BoardList uses, so the test doesn't depend on the machine's locale
+// The same format as utils/formatDate.ts, so the test doesn't depend on the machine's locale
 const readable = (isoString: string) =>
   new Date(isoString).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -55,6 +55,25 @@ const renderAt = (path: string) => {
     </QueryClientProvider>
   );
   return router;
+};
+
+// A rejected request like the server's error responses: { error: { message } }
+const serverError = (status: number, message: string) => {
+  const response = { status, data: { error: { message } } } as AxiosResponse;
+  return new AxiosError(`Request failed with status code ${status}`, String(status), undefined, undefined, response);
+};
+
+// Answers GET /api/boards with the list and GET /api/boards/:id with the matching board
+const mockBoardsApi = (boards: Board[]) => {
+  return vi.spyOn(axios, 'get').mockImplementation((url: string) => {
+    if (url === '/api/boards') {
+      return Promise.resolve({ data: boards });
+    }
+    const board = boards.find((b) => url === `/api/boards/${b.id}`);
+    return board
+      ? Promise.resolve({ data: board })
+      : Promise.reject(serverError(404, 'Board not found'));
+  });
 };
 
 // The <ul> that holds the boards (the dashboard has its own <ul> of links too)
@@ -175,5 +194,98 @@ describe('Board list', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid or expired token');
     expect(screen.queryByText(/Alice's/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Single board page', () => {
+  const [mathBoard, scienceBoard] = aliceBoards;
+
+  beforeEach(() => {
+    localStorage.setItem('loggedInUser', JSON.stringify(alice));
+  });
+
+  it('replaces the list with the board when a title is clicked', async () => {
+    const getSpy = mockBoardsApi(aliceBoards);
+    const user = userEvent.setup();
+    const router = renderAt('/dashboard/boards');
+
+    await user.click(await screen.findByRole('link', { name: scienceBoard.title }));
+
+    expect(await screen.findByRole('heading', { name: scienceBoard.title })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/dashboard/boards/${scienceBoard.id}`);
+    expect(screen.queryByRole('link', { name: mathBoard.title })).not.toBeInTheDocument();
+    expect(getSpy).toHaveBeenLastCalledWith(`/api/boards/${scienceBoard.id}`, {
+      headers: { Authorization: 'Bearer alice-token' },
+    });
+  });
+
+  it('keeps the dashboard heading and links while showing the board', async () => {
+    mockBoardsApi(aliceBoards);
+    renderAt(`/dashboard/boards/${mathBoard.id}`);
+
+    await screen.findByRole('heading', { name: mathBoard.title });
+
+    expect(screen.getByRole('heading', { name: /dashboard page/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /view board/i })).toBeInTheDocument();
+  });
+
+  it('loads the board from the URL alone and shows its readable created date', async () => {
+    const getSpy = mockBoardsApi(aliceBoards);
+    renderAt(`/dashboard/boards/${mathBoard.id}`);
+
+    expect(await screen.findByRole('heading', { name: mathBoard.title })).toBeInTheDocument();
+
+    const time = screen.getByText(readable(mathBoard.createdAt));
+    expect(time.tagName).toBe('TIME');
+    expect(time).toHaveAttribute('datetime', mathBoard.createdAt);
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(getSpy).toHaveBeenCalledWith(`/api/boards/${mathBoard.id}`, {
+      headers: { Authorization: 'Bearer alice-token' },
+    });
+  });
+
+  it('goes back to the list with the "Back to your boards" link', async () => {
+    mockBoardsApi(aliceBoards);
+    const user = userEvent.setup();
+    const router = renderAt(`/dashboard/boards/${mathBoard.id}`);
+
+    await user.click(await screen.findByRole('link', { name: /back to your boards/i }));
+
+    expect(router.state.location.pathname).toBe('/dashboard/boards');
+    expect(await screen.findByRole('link', { name: mathBoard.title })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: scienceBoard.title })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: mathBoard.title })).not.toBeInTheDocument();
+  });
+
+  it('shows a loading message while the board is being fetched', async () => {
+    vi.spyOn(axios, 'get').mockReturnValueOnce(new Promise(() => {}));   // never answers
+    renderAt(`/dashboard/boards/${mathBoard.id}`);
+
+    expect(await screen.findByText(/loading board\.\.\./i)).toBeInTheDocument();
+  });
+
+  it("shows the server's message and a way back for an id that is not a UUID", async () => {
+    vi.spyOn(axios, 'get').mockRejectedValueOnce(serverError(400, 'Invalid board id'));
+    renderAt('/dashboard/boards/not-a-uuid');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid board id');
+    expect(screen.getByRole('link', { name: /back to your boards/i })).toHaveAttribute('href', '/dashboard/boards');
+  });
+
+  it("shows the server's message for a board that doesn't exist", async () => {
+    mockBoardsApi(aliceBoards);
+    renderAt('/dashboard/boards/00000000-0000-4000-8000-000000000000');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Board not found');
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+  });
+
+  it('asks the user to log in, without calling the server, when no user is saved', async () => {
+    localStorage.clear();
+    const getSpy = vi.spyOn(axios, 'get');
+    renderAt(`/dashboard/boards/${mathBoard.id}`);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('You need to log in to see your boards.');
+    expect(getSpy).not.toHaveBeenCalled();
   });
 });

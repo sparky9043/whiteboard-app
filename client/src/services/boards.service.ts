@@ -2,17 +2,29 @@ import axios from "axios";
 import userStorage from "../utils/userStorage";
 import type { Board } from "../types/boards.types";
 
-const getBoards = async () => {
+// The Authorization header for the saved user, or an error if nobody is logged in
+const authHeader = () => {
   const user = userStorage.loadUser();
 
   if (!user) {
     throw new Error("You need to log in to see your boards.");
   }
 
+  return { Authorization: `Bearer ${user.token}` };
+};
+
+const getBoards = async () => {
   const response = await axios.get<Board[]>('/api/boards', {
-    headers: { Authorization: `Bearer ${user.token}` },
+    headers: authHeader(),
   });
   return response.data;
 };
 
-export default { getBoards };
+const getBoardById = async (id: string) => {
+  const response = await axios.get<Board>(`/api/boards/${id}`, {
+    headers: authHeader(),
+  });
+  return response.data;
+};
+
+export default { getBoards, getBoardById };
