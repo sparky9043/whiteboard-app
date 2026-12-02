@@ -1,13 +1,7 @@
 import axios from "axios";
 import { useQuery } from "@tanstack/react-query";
 import boardsService from "../../services/boards.service";
-
-const formatDate = (isoString: string) => {
-  return new Date(isoString).toLocaleString(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
-};
+import BoardItem from "./BoardItem";
 
 const BoardList = () => {
   const { data: boards, isPending, isError, error } = useQuery({
@@ -33,9 +27,7 @@ const BoardList = () => {
   return (
     <ul>
       {boards.map((board) => (
-        <li key={board.id}>
-          {board.title} (created <time dateTime={board.createdAt}>{formatDate(board.createdAt)}</time>)
-        </li>
+        <BoardItem key={board.id} board={board} />
       ))}
     </ul>
   );
