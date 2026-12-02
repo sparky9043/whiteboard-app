@@ -1,0 +1,149 @@
+# Progress Log
+
+A day-by-day record of what was built, taken from the commit history on `main`.
+Dates and times are in **KST (UTC+9)**. PR links go to
+[sparky9043/whiteboard-app](https://github.com/sparky9043/whiteboard-app/pulls?q=is%3Apr).
+
+| Date | Focus | Commits | PRs merged |
+|---|---|---|---|
+| [Nov 30, 2026](#november-30-2026) | Backend foundation: users, validation, errors, tests, login | 45 | #1 – #10 |
+| [Dec 1, 2026](#december-1-2026) | Frontend setup, routing, login page; `boards` table | 47 | #11 – #13 |
+| [Dec 2, 2026](#december-2-2026) | Token verification, protected boards endpoints | 16 | #14 – #15 |
+
+The commit counts leave out merge commits.
+
+---
+
+## November 30, 2026
+
+**Theme:** the Express + PostgreSQL backend, from an empty repo to working signup and login with tests and CI.
+
+### Project setup
+- Created the repo layout: `README.md`, `server/` (Node 22 running `.ts` directly), and an empty `client/` placeholder.
+- Added the Express app (`server/src/app.ts`), the entry point (`server/src/index.ts`), `utils/config.ts` (dotenv) and `utils/logger.ts`.
+- Set up ESLint with type-checked rules and `@stylistic/semi` (`server/eslint.config.mjs`), pinned TypeScript to 6.0.3, and configured `server/tsconfig.json`.
+- First test: a health-check request to `/` returns 200.
+- **CI** (`.github/workflows/pipeline.yml`): install, lint and test on every run ([#1](https://github.com/sparky9043/whiteboard-app/pull/1)).
+
+### Database
+- Installed `pg`, added the `DB_*` settings to `config.ts`, and created the shared connection pool (`db/pool.ts`).
+- Added `db/schema.sql` with the `users` table (UUID ids, unique username, password hash, `created_at`).
+- CI now starts a `postgres:16` service and runs `schema.sql` before the tests.
+
+### Users API
+- `GET /api/users` using the **router → service → queries** layers (`users.router.ts`, `users.service.ts`, `users.queries.ts`) ([#2](https://github.com/sparky9043/whiteboard-app/pull/2)).
+- Moved the user types into `types/users.types.ts` (`PublicUser`), so password hashes never reach API responses.
+- Installed `bcrypt` and `jsonwebtoken`.
+- `POST /api/users`: signup that stores a bcrypt-hashed password ([#3](https://github.com/sparky9043/whiteboard-app/pull/3)).
+- `GET /api/users/:id`: checks the id is a UUID (400) and answers `NotFoundError` (404) when no user matches ([#6](https://github.com/sparky9043/whiteboard-app/pull/6)).
+
+### Validation and errors
+- Installed Zod and added `schemas/users.schema.ts`.
+- Added a reusable `validateBody(Schema)` middleware (`utils/middleware.ts`). Signup limits: username 3–30 characters, password 8–72 ([#4](https://github.com/sparky9043/whiteboard-app/pull/4)).
+- Added a central `errorHandler` middleware that logs every error.
+- Custom HTTP error classes in `errors/http.errors.ts`: `BadRequestError`, `UnauthorizedError`, `ForbiddenError`, `NotFoundError`, `ConflictError`. The handler answers with their status and message ([#5](https://github.com/sparky9043/whiteboard-app/pull/5)).
+- Zod validation errors now return 400 instead of 500 ([#9](https://github.com/sparky9043/whiteboard-app/pull/9)).
+
+### Environments
+- Separate dotenv files: `.env.test` for tests, `.env.dev` for development, `.env` for production (Supabase).
+- Request logging with `morgan`, only in dev mode (placed before `express.json()`).
+
+### Passwords and login
+- Moved hashing into one helper, `utils/password.ts` (`password.hash`, `password.compare`; first named `pwd.ts`).
+- `POST /api/login` returns a 1-hour JWT plus `id` and `username`. Unknown users and wrong passwords get the same error ([#8](https://github.com/sparky9043/whiteboard-app/pull/8)).
+- Added `JWT_SECRET` to the environment and to CI.
+- Wrote the login tests (`tests/login.spec.ts`) ([#9](https://github.com/sparky9043/whiteboard-app/pull/9)).
+- Added a `tokenExtractor` middleware that reads `Authorization: Bearer <token>`. It was not wired into the app yet.
+
+### Tests
+- Replaced the example test with real users API tests (`tests/users.spec.ts`) ([#7](https://github.com/sparky9043/whiteboard-app/pull/7)).
+- Moved shared test setup into `tests/helper.ts` (`resetDatabase`, `seedUsers`) and gave the helpers clearer names.
+
+### Docs
+- Added `CLAUDE.md` with the project conventions and the MVP roadmap ([#10](https://github.com/sparky9043/whiteboard-app/pull/10)).
+
+---
+
+## December 1, 2026
+
+**Theme:** a working React frontend with routing, a login page that talks to the API, and the first step toward boards on the server.
+
+### Frontend setup (`client/`)
+- Added the Vite + React 19 + TypeScript boilerplate.
+- Test setup: Vitest with jsdom, Testing Library and jest-dom (`vitest.config.ts`, `src/tests/setup.ts`).
+- ESLint config mirroring the server's: type-checked rules, `@stylistic/semi`, plus the React Hooks and React Refresh plugins.
+- Turned on `"strict": true`, added `vitest.config.ts` to `tsconfig.node.json`, and made Vite forward `/api` requests to the backend on port 3000.
+- `npm test` now runs Vitest once and exits (`vitest run`); added `test:watch` for watch mode.
+- Removed Vite DevTools and added a small CSS reset (`index.css`).
+- **CI:** added a `client` job (install, lint, test) that runs alongside the server job. Documented the client in `CLAUDE.md` ([#11](https://github.com/sparky9043/whiteboard-app/pull/11)).
+
+### Routing
+- Installed React Router v8 (Data mode).
+- Split the router into `AppRouter.tsx` (`createBrowserRouter`) and `routes.tsx` (the route list). The tests use the same route list.
+- Pages: `pages/Home.tsx`, `pages/Login.tsx`, `pages/Dashboard.tsx`.
+- Added `components/Layout.tsx`, which shows the nav bar and the current page through `<Outlet />`, and `components/NavBar.tsx` with Home and Login links (`NavLink`).
+- Routes: `/` (Home), `/login`, `/dashboard`.
+
+### Login page
+- Login form with controlled inputs (`useState`) and labels.
+- On submit it posts to `/api/login` with axios.
+- Errors are shown on the page in `<p role="alert">`: the server's message for a 401, or a general message when the server can't be reached.
+- Moved the request into `services/auth.service.ts`, which returns typed data (`LoginResponse`), with the types in `types/users.types.ts` (`LoginCredentials`, `LoginResponse`).
+- Added `utils/userStorage.ts` (`saveUser`, `loadUser`, `clearUser`). After a successful login, the user is saved to `localStorage` and sent to `/dashboard`.
+
+### Frontend tests
+- `routes.spec.tsx`: which URL shows which page, the nav links, the active-link state, and moving between pages by clicking ([#12](https://github.com/sparky9043/whiteboard-app/pull/12)).
+- `login.spec.tsx`:
+  - the fields, typing into them, the request sent to `/api/login`, and the error messages
+  - the user saved to `localStorage`, the move to `/dashboard`, and staying on `/login` after a failed login
+- Switched to `@testing-library/user-event` (`userEvent.setup()`) for typing and clicking.
+- Fake requests with `vi.spyOn(axios, 'post')`, so the tests never touch the network.
+- `login.spec.tsx` renders the real `routes` in a memory router, and clears `localStorage` between tests.
+- Updated `CLAUDE.md` for the client: structure and testing patterns ([#13](https://github.com/sparky9043/whiteboard-app/pull/13)).
+
+### Server: boards groundwork
+- Added the `boards` table to `schema.sql`: `id`, `title`, `owner_id` (refers to `users`, set to NULL if the user is deleted), `created_at`.
+- Added `schemas/boards.schema.ts` (`NewBoardSchema`: optional title, 1–100 characters) and `types/boards.types.ts` (`Board`, `NewBoard`).
+- `resetDatabase` now uses `TRUNCATE TABLE users CASCADE`, which fixed "cannot truncate a table referenced in a foreign key constraint".
+- Added a `seedBoards()` test helper: 2 boards for alice and 3 for bob, with the real owner ids looked up first.
+
+---
+
+## December 2, 2026
+
+**Theme:** verifying login tokens on the server and the first protected endpoints.
+
+### Token verification
+- Added `schemas/auth.schema.ts` (`TokenPayloadSchema`) and `types/auth.types.ts` (`TokenPayload`), which describe exactly what a token contains: `{ id, username }`.
+- Added `types/express.d.ts` so TypeScript knows the types of `res.locals.token` and `res.locals.user`.
+- Added `utils/token.ts`, the only file that uses `jsonwebtoken`:
+  - `sign()` copies only `id` and `username` into the token.
+  - `verify()` checks the signature, the expiry and the payload's shape, and turns any problem into a 401.
+- `login.service.ts` now uses `token.sign` (the local variable is named `newToken` so it doesn't hide the `token` import). It no longer has its own `JWT_SECRET` check, and type-only imports were fixed.
+
+### Boards API
+- `GET /api/boards` returns the logged-in user's own boards ([#14](https://github.com/sparky9043/whiteboard-app/pull/14)).
+  - `tokenExtractor` now runs on every request (`app.ts`).
+  - New `requireAuth` middleware, added per route: 401 for a missing, invalid or expired token.
+  - New files: `boards.router.ts`, `boards.service.ts`, `boards.queries.ts`.
+  - Results are sorted with `ORDER BY created_at, id`, so boards created at the same moment always come back in the same order.
+- `GET /api/boards/:id` returns one board to any logged-in user ([#15](https://github.com/sparky9043/whiteboard-app/pull/15)).
+  - The id is checked with `z.uuid()` (400), and an unknown id gets `NotFoundError` (404).
+- `boards.spec.ts` now has 11 tests:
+  - each user sees only their own boards
+  - 401 for no token, a tampered token, an expired token, or a token signed with another secret
+  - a single board is returned to its owner and to another logged-in user
+  - 400 for an invalid id and 404 for an unknown one
+- The board-list test compares titles regardless of order, because seeded boards share the same `created_at`.
+
+### Tooling
+- New server scripts: `check` (lint, then test), `ship` (check, then `git push`), and `test:boards`.
+- Renamed the CI workflow to "Deployment Pipeline" and the server job to `server`.
+
+### Decisions
+- Any logged-in user can open any board by its id (a shared link). Ownership isn't checked yet.
+- Logout and a nav bar that changes after login are postponed, to keep the MVP simple.
+- Pinned for later: a `role` column on `users` (student / teacher / admin) and a `board_members` table for per-board permissions.
+
+### Docs
+- Brought `CLAUDE.md` up to date and started this `PROGRESS.md`.
