@@ -1,13 +1,24 @@
 import { describe, test, beforeEach, after } from "node:test";
 import assert from "node:assert";
 import supertest from "supertest";
-// import jwt from "jsonwebtoken";
+import jwt from "jsonwebtoken";
 import app from "../app.ts";
 import pool from "../db/pool.ts";
-// import config from "../utils/config.ts";
+import config from "../utils/config.ts";
 import helper from "./helper.ts";
+import type { Board } from "../types/boards.types.ts";
 
 const agent = supertest.agent(app);
+
+// Logs in through the real endpoint and returns the token
+const loginAs = async (username: string) => {
+  const response = await agent
+    .post("/api/login")
+    .send({ username, password: "password123" })
+    .expect(200);
+
+  return (response.body as { token: string }).token;
+};
 
 beforeEach(async () => {
   await helper.resetDatabase();
@@ -21,9 +32,90 @@ after(async () => {
   await pool.end();
 });
 
-void describe('true is true', () => {
-  console.log(agent);
-  void test('true is true', () => {
-    assert.strictEqual(true, true);
+void describe("GET /api/boards", () => {
+  void test("returns only alice's boards for alice", async () => {
+    const token = await loginAs("alice");
+
+    const response = await agent
+      .get("/api/boards")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200)
+      .expect("Content-Type", /application\/json/);
+
+    const boards = response.body as Board[];
+    assert.deepStrictEqual(
+      boards.map((board) => board.title),
+      ["Alice's math board", "Alice's science board"]
+    );
+  });
+
+  void test("returns bob's three boards for bob, all owned by bob", async () => {
+    const token = await loginAs("bob");
+
+    const response = await agent
+      .get("/api/boards")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+
+    const boards = response.body as Board[];
+    const { rows: [bob] } = await pool.query<{ id: string }>(
+      "SELECT id FROM users WHERE username = $1;",
+      ["bob"]
+    );
+
+    assert.strictEqual(boards.length, 3);
+    assert.ok(boards.every((board) => board.ownerId === bob.id));
+  });
+
+  void test("returns 401 without a token", async () => {
+    const response = await agent
+      .get("/api/boards")
+      .expect(401);
+
+    assert.deepStrictEqual(response.body, { error: { message: "Token missing" } });
+  });
+
+  void test("returns 401 with a tampered token", async () => {
+    const token = await loginAs("alice");
+    const tampered = token.slice(0, -2) + (token.endsWith("aa") ? "bb" : "aa");
+
+    const response = await agent
+      .get("/api/boards")
+      .set("Authorization", `Bearer ${tampered}`)
+      .expect(401);
+
+    assert.deepStrictEqual(response.body, { error: { message: "Invalid or expired token" } });
+  });
+
+  void test("returns 401 with an expired token", async () => {
+    const { rows: [alice] } = await pool.query<{ id: string }>(
+      "SELECT id FROM users WHERE username = $1;",
+      ["alice"]
+    );
+    const expired = jwt.sign(
+      { id: alice.id, username: "alice" },
+      config.JWT_SECRET as string,
+      { expiresIn: -10 }
+    );
+
+    const response = await agent
+      .get("/api/boards")
+      .set("Authorization", `Bearer ${expired}`)
+      .expect(401);
+
+    assert.deepStrictEqual(response.body, { error: { message: "Invalid or expired token" } });
+  });
+
+  void test("returns 401 with a token signed by a different secret", async () => {
+    const { rows: [alice] } = await pool.query<{ id: string }>(
+      "SELECT id FROM users WHERE username = $1;",
+      ["alice"]
+    );
+    const forged = jwt.sign({ id: alice.id, username: "alice" }, "not-the-real-secret");
+
+    await agent
+      .get("/api/boards")
+      .set("Authorization", `Bearer ${forged}`)
+      .expect(401);
   });
 });
