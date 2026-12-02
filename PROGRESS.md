@@ -8,7 +8,7 @@ Dates and times are in **KST (UTC+9)**. PR links go to
 |---|---|---|---|
 | [Nov 30, 2026](#november-30-2026) | Backend foundation: users, validation, errors, tests, login | 45 | #1 – #10 |
 | [Dec 1, 2026](#december-1-2026) | Frontend setup, routing, login page; `boards` table | 47 | #11 – #13 |
-| [Dec 2, 2026](#december-2-2026) | Token verification, protected boards endpoints | 16 | #14 – #15 |
+| [Dec 2, 2026](#december-2-2026) | Token verification, protected boards endpoints | 16 | #14 – #16 |
 
 The commit counts leave out merge commits.
 
@@ -146,4 +146,4 @@ The commit counts leave out merge commits.
 - Pinned for later: a `role` column on `users` (student / teacher / admin) and a `board_members` table for per-board permissions.
 
 ### Docs
-- Brought `CLAUDE.md` up to date and started this `PROGRESS.md`.
+- Brought `CLAUDE.md` up to date and started this `PROGRESS.md` ([#16](https://github.com/sparky9043/whiteboard-app/pull/16)).
