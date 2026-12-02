@@ -3,7 +3,7 @@ import Home from "./pages/Home";
 import type { RouteObject } from "react-router";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard/Dashboard";
-import Boards from "./pages/Dashboard/Boards";
+import BoardList from "./pages/Dashboard/BoardList";
 
 const routes: RouteObject[] = [
   {
@@ -17,7 +17,7 @@ const routes: RouteObject[] = [
         children: [
           {
             path: 'boards',
-            element: <Boards />
+            element: <BoardList />,
           }
         ]
       },

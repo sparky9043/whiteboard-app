@@ -1,4 +1,4 @@
-const Boards = () => {
+const BoardList = () => {
   return (
     <div>
       boards list
@@ -6,4 +6,4 @@ const Boards = () => {
   );
 };
 
-export default Boards;
+export default BoardList;
