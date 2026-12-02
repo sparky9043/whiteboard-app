@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run lint && npm run test",
-    "ship": "npm run chck && git push"
+    "ship": "npm run check && git push"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",
