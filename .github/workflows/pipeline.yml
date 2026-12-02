@@ -1,4 +1,4 @@
-name: Basic Workflow
+name: Deployment Pipeline
 
 on:
   push:
@@ -9,7 +9,7 @@ on:
       - main
 
 jobs:
-  deployment_pipeline:
+  server:
     runs-on: ubuntu-latest
 
     # ADDED: a temporary Postgres that exists only during this run
