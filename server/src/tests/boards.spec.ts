@@ -43,8 +43,12 @@ void describe("GET /api/boards", () => {
       .expect("Content-Type", /application\/json/);
 
     const boards = response.body as Board[];
+
+    // Sort before comparing: seedBoards inserts every board in one statement, so they all
+    // share the same created_at and the order of tied rows is not guaranteed.
+    // This test checks *which* boards alice gets, not their order.
     assert.deepStrictEqual(
-      boards.map((board) => board.title),
+      boards.map((board) => board.title).sort(),
       ["Alice's math board", "Alice's science board"]
     );
   });
