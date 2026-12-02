@@ -15,7 +15,7 @@ const getSecret = (): string => {
 };
 
 const sign = (payload: TokenPayload) => {
-  return jwt.sign(payload, getSecret(), { expiresIn: TOKEN_EXPIRES_IN_SECONDS });
+  return jwt.sign({ id: payload.id, username: payload.username }, getSecret(), { expiresIn: TOKEN_EXPIRES_IN_SECONDS });
 };
 
 const verify = (token: string): TokenPayload => {
