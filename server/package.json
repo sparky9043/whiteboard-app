@@ -11,7 +11,8 @@
     "test:login": "NODE_ENV=test node --test src/tests/login.spec.ts",
     "dev": "NODE_ENV=dev node src/index.ts",
     "lint": "eslint .",
-    "check": "npm run lint && npm run test"
+    "check": "npm run lint && npm run test",
+    "ship": "npm run check && git push"
   },
   "keywords": [],
   "author": "",
