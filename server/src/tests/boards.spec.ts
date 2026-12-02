@@ -6,6 +6,7 @@ import app from "../app.ts";
 import pool from "../db/pool.ts";
 import config from "../utils/config.ts";
 import helper from "./helper.ts";
+import { randomUUID } from "node:crypto";
 import type { Board } from "../types/boards.types.ts";
 
 const agent = supertest.agent(app);
@@ -18,6 +19,15 @@ const loginAs = async (username: string) => {
     .expect(200);
 
   return (response.body as { token: string }).token;
+};
+
+// Looks up a seeded board's id by its title
+const boardIdByTitle = async (title: string) => {
+  const { rows: [board] } = await pool.query<{ id: string }>(
+    "SELECT id FROM boards WHERE title = $1;",
+    [title]
+  );
+  return board.id;
 };
 
 beforeEach(async () => {
@@ -121,5 +131,70 @@ void describe("GET /api/boards", () => {
       .get("/api/boards")
       .set("Authorization", `Bearer ${forged}`)
       .expect(401);
+  });
+});
+
+void describe("GET /api/boards/:id", () => {
+  void test("returns the board to its owner", async () => {
+    const token = await loginAs("alice");
+    const id = await boardIdByTitle("Alice's math board");
+
+    const response = await agent
+      .get(`/api/boards/${id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200)
+      .expect("Content-Type", /application\/json/);
+
+    const board = response.body as Board;
+    const { rows: [alice] } = await pool.query<{ id: string }>(
+      "SELECT id FROM users WHERE username = $1;",
+      ["alice"]
+    );
+
+    assert.strictEqual(board.id, id);
+    assert.strictEqual(board.title, "Alice's math board");
+    assert.strictEqual(board.ownerId, alice.id);
+  });
+
+  void test("returns the board to another logged-in user (shared link)", async () => {
+    const token = await loginAs("bob");
+    const id = await boardIdByTitle("Alice's math board");
+
+    const response = await agent
+      .get(`/api/boards/${id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+
+    assert.strictEqual((response.body as Board).title, "Alice's math board");
+  });
+
+  void test("returns 401 without a token", async () => {
+    const id = await boardIdByTitle("Alice's math board");
+
+    await agent
+      .get(`/api/boards/${id}`)
+      .expect(401);
+  });
+
+  void test("returns 400 for an id that is not a UUID", async () => {
+    const token = await loginAs("alice");
+
+    const response = await agent
+      .get("/api/boards/not-a-uuid")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(400);
+
+    assert.deepStrictEqual(response.body, { error: { message: "Invalid board id" } });
+  });
+
+  void test("returns 404 for a UUID that matches no board", async () => {
+    const token = await loginAs("alice");
+
+    const response = await agent
+      .get(`/api/boards/${randomUUID()}`)
+      .set("Authorization", `Bearer ${token}`)
+      .expect(404);
+
+    assert.deepStrictEqual(response.body, { error: { message: "Board not found" } });
   });
 });
