@@ -4,6 +4,7 @@ import type { RouteObject } from "react-router";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard/Dashboard";
 import BoardList from "./pages/Dashboard/BoardList";
+import BoardPage from "./pages/Dashboard/BoardPage";
 
 const routes: RouteObject[] = [
   {
@@ -16,8 +17,13 @@ const routes: RouteObject[] = [
         element: <Dashboard />,
         children: [
           {
+            // No element: a route without one just renders <Outlet />,
+            // so exactly one of its children fills Dashboard's <Outlet />
             path: 'boards',
-            element: <BoardList />,
+            children: [
+              { index: true, element: <BoardList /> },      // /dashboard/boards
+              { path: ':id', element: <BoardPage /> },      // /dashboard/boards/:id
+            ],
           }
         ]
       },
