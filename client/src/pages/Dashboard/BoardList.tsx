@@ -9,7 +9,7 @@ const formatDate = (isoString: string) => {
   });
 };
 
-const Boards = () => {
+const BoardList = () => {
   const { data: boards, isPending, isError, error } = useQuery({
     queryKey: ['boards'],
     queryFn: boardsService.getBoards,
@@ -41,4 +41,4 @@ const Boards = () => {
   );
 };
 
-export default Boards;
+export default BoardList;
