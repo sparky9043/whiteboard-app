@@ -6,8 +6,13 @@ are not obvious from the code. Keep it up to date when a decision changes or a p
 ## Project
 
 A live collaborative whiteboard web app (eventually for teachers and students). The backend is in
-`server/`. `client/` holds the React + Vite frontend: a nav bar, a placeholder home page, and a
-login page that posts to `/api/login` (the token is not stored yet). No board UI yet.
+`server/`. `client/` holds the React + Vite frontend: a nav bar, a placeholder home page, a
+login page that stores the user in `localStorage` and redirects to `/dashboard`, and a
+placeholder Dashboard. The server has users, login (JWT), and read-only boards endpoints
+(`GET /api/boards`, `GET /api/boards/:id`) behind `requireAuth`. No board UI or drawing yet.
+
+`PROGRESS.md` is a dated log of what was built each day (from the commit history). Add to it when
+a day's work is merged.
 
 The owner is learning as they build. Explain the reasoning behind suggestions, keep solutions
 simple, and build one small feature at a time.
@@ -25,6 +30,12 @@ simple, and build one small feature at a time.
   and report what was actually observed (status codes, responses), including failures.
 - **Keep it simple.** Prefer the smallest working version; avoid new libraries unless needed.
 - Scan the latest `main` before reviewing; the owner often commits their own changes directly.
+- **Owner's PR loop:** Claude works on its session branch (e.g. `claude/clever-turing-m47mzd`) and
+  opens a PR; the owner reviews, merges, runs `git pull` on local `main`, and deletes the remote
+  branch. So after a merge the branch is usually gone: recreate it from the latest `main` for
+  the next change (never reuse merged history). One PR at a time per branch.
+- When asked to **explain or compare**, answer without changing files. When asked to "show me",
+  verify the code in a throwaway copy (lint, types, tests, real Postgres) before presenting it.
 
 ## Server commands (run in `server/`)
 
@@ -33,9 +44,11 @@ simple, and build one small feature at a time.
 | `npm start` | Run the server with `.env` (Supabase) |
 | `npm run dev` | Run with `.env.dev` (local DB), with morgan request logging |
 | `npm run test` | All tests, one file at a time (`--test-concurrency=1`) |
-| `npm run test:users` / `npm run test:login` | One test file |
+| `npm run test:users` / `test:login` / `test:boards` | One test file |
 | `npm run lint` | ESLint |
 | `npx tsc` | Type-check only (`noEmit`; there is no build step) |
+| `npm run check` | `lint` then `test` |
+| `npm run ship` | `check`, then `git push` (the owner's shortcut for direct pushes) |
 
 ## Client (`client/`)
 
@@ -71,16 +84,20 @@ client/src/
 ├── AppRouter.tsx          # createBrowserRouter(routes)
 ├── routes.tsx             # the route list (RouteObject[]), shared by the app and the tests
 ├── components/            # Layout.tsx (NavBar + <main><Outlet /></main>), NavBar.tsx (NavLinks)
-├── pages/                 # one component per route: Home.tsx, Login.tsx
+├── pages/                 # one component per route: Home.tsx, Login.tsx, Dashboard.tsx
 ├── services/<name>.service.ts   # HTTP calls via axios (auth.service.ts: login)
 ├── types/<name>.types.ts        # LoginCredentials, LoginResponse
+├── utils/userStorage.ts   # the only code that touches localStorage: saveUser/loadUser/clearUser
 ├── index.css              # small CSS reset
 └── tests/                 # <name>.spec.tsx, setup.ts
 ```
 
-- Routes: `/` renders `Layout`; children are `{ index: true, element: <Home /> }` and
-  `{ path: 'login', element: <Login /> }` (child paths have no leading slash). New pages go in
-  `pages/` and are added as children of the layout route.
+- Routes: `/` renders `Layout`; children are `{ index: true, element: <Home /> }`,
+  `{ path: 'login', element: <Login /> }` and `{ path: 'dashboard', element: <Dashboard /> }`
+  (child paths have no leading slash). New pages go in `pages/` and are added as children of the
+  layout route. `/dashboard` is not protected yet (a logged-out user can open it).
+- Login success: `userStorage.saveUser(user)` then `void navigate('/dashboard', { replace: true })`
+  (`replace` keeps `/login` out of history; `void` because v8's `navigate` may return a Promise).
 - `routes.tsx` is separate from `AppRouter.tsx` because `react-refresh/only-export-components`
   fails lint when a `.tsx` file exports both components and other values; it also lets tests
   build a memory router from the same routes.
@@ -112,7 +129,13 @@ client/src/
   `findBy...` (awaited) for things that appear after a request, `queryBy...` to assert absence.
 - User actions: `const user = userEvent.setup()` before `render`, then `await user.type/click`.
 - Routing tests render `createMemoryRouter(routes, { initialEntries: [path] })` via a `renderAt`
-  helper, not the browser router.
+  helper, not the browser router. `login.spec.tsx` does the same with the **real** `routes`
+  (`renderLogin()` starting at `/login`), because `Login` uses `useNavigate` and must be inside a
+  router; it checks `router.state.location.pathname` to see where the user ended up. With real
+  routes the nav bar is on screen too, so query by role (a "Login" link and a "Login" heading).
+- `afterEach` also runs `localStorage.clear()` (jsdom's storage persists between tests).
+- In "nothing happened" tests (e.g. failed login), `await` the visible outcome first (the alert),
+  then assert absence (`localStorage` empty, still on `/login`).
 - **No real network in tests.** Fake requests with `vi.spyOn(axios, 'post')` +
   `mockResolvedValueOnce` / `mockRejectedValueOnce`, with `afterEach(() => vi.restoreAllMocks())`.
   Don't use `vi.mock('axios')`: it fakes `axios.isAxiosError` too, breaking error handling. For
@@ -138,7 +161,14 @@ client/src/
 - Type-only imports **must** use `import type { X }`. A plain `import { X }` of a type crashes at
   startup ("does not provide an export named X"), even though `tsc` passes.
 - Don't use `enum`, `namespace`, or constructor parameter properties (`constructor(public x)`);
-  they can't be stripped. Declare class fields explicitly instead.
+  they can't be stripped. Declare class fields explicitly instead. Exception: `.d.ts` files are
+  types only and never loaded by Node, so `types/express.d.ts` uses `declare global { namespace
+  Express { interface Locals { ... } } }` to type `res.locals` (`token`, `user`).
+- With middleware between the path and the handler (`get("/:id", requireAuth, handler)`), Express
+  types `req.params.id` as `string | string[]`. Validate with `z.uuid().safeParse(req.params.id)`
+  and pass on `result.data` (a checked `string`) instead of destructuring `req.params`.
+- Annotate return types when inference is wrong or too loose (single-row queries:
+  `Promise<X | undefined>`); otherwise let TypeScript infer them.
 - Import paths include the `.ts` extension (`../utils/config.ts`).
 - CommonJS libraries use default imports (`import jwt from 'jsonwebtoken'`). `pg` supports
   `import { Pool } from 'pg'`.
@@ -149,7 +179,7 @@ client/src/
 
 ```text
 server/src/
-├── app.ts                 # express app: morgan (dev only), express.json(), routers, errorHandler last
+├── app.ts                 # morgan (dev only), express.json(), tokenExtractor, routers, errorHandler last
 ├── index.ts               # starts the server
 ├── db/pool.ts             # the single shared pg Pool
 ├── db/schema.sql          # table definitions (source of truth; CI runs it)
@@ -159,11 +189,13 @@ server/src/
 ├── schemas/<name>.schema.ts   # Zod schemas
 ├── types/<name>.types.ts
 ├── errors/http.errors.ts
-├── utils/                 # config.ts, logger.ts, middleware.ts, password.ts
+├── types/express.d.ts     # types for res.locals (token, user); types only
+├── utils/                 # config.ts, logger.ts, middleware.ts, password.ts, token.ts
 └── tests/                 # <name>.spec.ts, helper.ts
 ```
 
-- File names: `<name>.<kind>.ts`, plural feature names (`users.router.ts`, `users.service.ts`).
+- File names: `<name>.<kind>.ts`, plural feature names (`users.router.ts`, `boards.service.ts`).
+  Features so far: `users`, `login`, `boards`, `auth` (schema/types for the token payload).
 - Modules export a default object of functions (`export default { getAllUsers, createUser }`).
 - **Flow: router → service → queries.**
   - Router: reads the request, validates, calls the service, sends the response and status.
@@ -186,8 +218,16 @@ server/src/
 - `RETURNING id, username, created_at AS "createdAt"` on inserts.
 - Duplicate username currently surfaces as a 500 (pg error code `23505`); planned: map to
   `ConflictError` (409) in the queries layer.
-- When adding tables, add them to `db/schema.sql` (with `IF NOT EXISTS`) and update
-  `tests/helper.ts` `resetDatabase` (use `TRUNCATE ... CASCADE` once foreign keys exist).
+- Tables: `users` and `boards` (`id`, `title`, `owner_id uuid REFERENCES users(id) ON DELETE SET
+  NULL`, `created_at`).
+- Lists get `ORDER BY` with a tie-breaker (`ORDER BY created_at, id`): without `ORDER BY` Postgres
+  returns rows in any order (an `UPDATE` can move a row), and rows inserted in one statement share
+  the same `now()` timestamp.
+- When adding tables, add them to `db/schema.sql` (with `IF NOT EXISTS`) and make sure
+  `tests/helper.ts` `resetDatabase` clears them. It runs `TRUNCATE TABLE users CASCADE;`, which
+  also empties every table that references `users` (directly or through another table).
+- Local databases (`.env.dev`, `.env.test`, Supabase) don't update themselves: run
+  `psql ... -f src/db/schema.sql` against each after changing the schema (CI builds a fresh one).
 
 ## Types
 
@@ -195,6 +235,10 @@ server/src/
 - `UserWithPasswordHash` extends `PublicUser` with `passwordHash`: server-internal only.
 - `NewUser`, `LoginCredentials`: inferred from Zod schemas (`z.infer<typeof Schema>`).
 - `NewUserWithPasswordHash`: what the service passes to the insert query.
+- `Board` { id, title, ownerId: string | null, createdAt }; `NewBoard` { title?: string } from
+  `NewBoardSchema` (title trimmed, 1–100 chars, optional; not used by a route yet).
+- `TokenPayload` { id, username }: inferred from `TokenPayloadSchema` (`schemas/auth.schema.ts`).
+  It is what a token contains, not a `PublicUser` (no `createdAt`).
 
 ## Validation and errors
 
@@ -217,19 +261,34 @@ server/src/
   Don't call bcrypt directly anywhere else.
 - Login: `POST /api/login` → `{ token, id, username }`. Same `UnauthorizedError("Invalid username
   or password")` for unknown user and wrong password (don't reveal which usernames exist).
-- JWT payload `{ id, username }` only (roles will be per board, looked up in the DB).
-  `expiresIn` is a number of seconds: `60 * 60` = 1 hour. Signed with `JWT_SECRET`.
-- Planned: move signing/verifying into `utils/token.ts` (`token.sign`, `token.verify`).
-- `middleware.tokenExtractor` exists (reads `Authorization: Bearer <token>` into
-  `res.locals.token`, `null` if absent; never rejects) but is **not mounted yet**.
-  Planned: `requireAuth` (verifies, throws 401) on protected routes only.
-- The owner wants features built **without auth first**, designed so auth can be added later
-  without breaking anything (see Roadmap).
-- **Client token storage (recommended plan, not built or final yet):** after login, store
-  `{ token, id, username }` in `localStorage` under one key, through a single module
-  (save/load/clear) that nothing else bypasses, keep the logged-in user in React state, then `navigate('/', { replace: true })`.
-  Clear the user and go to `/login` on a 401; add a Logout button. Before real teachers/students
-  use the app, move to httpOnly cookies (server sets the cookie; only that module and the server
+- JWT payload `{ id, username }` only (roles will be looked up in the DB, not stored in the token,
+  so a role change takes effect immediately). Expires in 1 hour. Signed with `JWT_SECRET`.
+- `utils/token.ts` is the only code that uses `jsonwebtoken`:
+  - `token.sign(payload)` copies **only** `id` and `username` into the token (types don't strip
+    extra fields, so passing a whole user row must not leak `passwordHash`).
+  - `token.verify(token)` checks signature and expiry, validates the payload with
+    `TokenPayloadSchema`, and turns any failure into `UnauthorizedError("Invalid or expired token")`
+    (jsonwebtoken's own errors would otherwise become 500s).
+  - In a function that imports `token`, don't name a local variable `token` (it shadows the
+    import and throws "Cannot access 'token' before initialization"); login uses `newToken`.
+- Middleware (in `utils/middleware.ts`):
+  - `tokenExtractor` is mounted for **every** request in `app.ts`, before the routers. It only
+    copies the Bearer token into `res.locals.token` (`null` if absent) and never rejects.
+  - `requireAuth` is added **per route** (`router.get("/", middleware.requireAuth, handler)`).
+    No token → 401 "Token missing"; bad/expired → 401 "Invalid or expired token"; otherwise
+    sets `res.locals.user = { id, username }`. Only read `res.locals.user` on such routes.
+- The acting user's id always comes from `res.locals.user.id` (the verified token), never from the
+  request body or URL. `validateBody` strips unknown fields, so a body `ownerId` can't override it.
+- Board access rule (current): **any logged-in user** can open any board by id (shared-link
+  model). Ownership/roles are not checked yet, by decision.
+- Pinned for later (not now): a `role` column on `users` (`'student' | 'teacher' | 'admin'`,
+  `text` + `CHECK`, default `'student'`, never settable at signup) for app-wide abilities, and a
+  `board_members (board_id, user_id, role)` table for per-board permissions.
+- **Client token storage (built):** `client/src/utils/userStorage.ts` stores
+  `{ token, id, username }` in `localStorage` under `loggedInUser`; `Login` saves it and redirects
+  to `/dashboard`. Not built yet (postponed to keep the MVP simple): a logged-in nav bar,
+  Logout, sending the token on requests, handling 401s, protecting `/dashboard`. Before real
+  teachers/students use the app, move to httpOnly cookies (only that module and the server
   change). Never use `dangerouslySetInnerHTML` (XSS could read the token).
 
 ## Environments and config
@@ -239,25 +298,35 @@ server/src/
 - Variables: `PORT`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PWD`, `DB_DATABASE`,
   `DB_SSL` (SSL on unless `"false"`), `JWT_SECRET`.
 - `.env` = Supabase (SSL on). `.env.dev` / `.env.test` = local Postgres (`DB_SSL=false`).
-- Currently dev and test share the same local database on purpose (owner's choice for now).
-  Tests truncate tables, so running tests wipes dev data. **Never point tests at Supabase.**
+- `.env.dev` and `.env.test` now point at **separate** local databases, so running tests no longer
+  wipes dev data. Tests truncate tables: **never point tests at Supabase.**
 - Supabase has RLS enabled on `users`; the backend connects as the table owner, so it's unaffected.
 
 ## Server testing
 
-- Tests hit a real Postgres. `tests/helper.ts`: `resetDatabase()` (truncate) and `seedUsers()`
-  (alice and bob, both `password123`, inserted directly with a hash). Called in `beforeEach`;
-  `after` calls `pool.end()`.
+- Tests hit a real Postgres. `tests/helper.ts`:
+  - `resetDatabase()`: `TRUNCATE TABLE users CASCADE;` (also clears `boards`).
+  - `seedUsers()`: alice and bob, both `password123`, inserted directly with a hash.
+  - `seedBoards()`: needs `seedUsers()` first; looks up the real user ids, then inserts 2 boards
+    for alice ("Alice's math board", "Alice's science board") and 3 for bob ("Bob's history
+    board", "Bob's art board", "Bob's music board"). Returns the created `Board[]`.
+  Called in `beforeEach` (`boards.spec.ts` also seeds boards); `after` calls `pool.end()`.
 - `--test-concurrency=1` is required: test files share one database and would wipe each other's
   data if run in parallel.
 - Check the database directly with `pool.query` when verifying writes (e.g. hashed password stored).
-- `users.spec.ts` uses `supertest(app)`; `login.spec.ts` uses `supertest.agent(app)` (for protected
-  routes later: ``agent.set("Authorization", `Bearer ${token}`)``).
+- `users.spec.ts` uses `supertest(app)`; `login.spec.ts` and `boards.spec.ts` use
+  `supertest.agent(app)`.
+- Protected routes: `boards.spec.ts` has `loginAs(username)` (logs in through the real
+  `POST /api/login` and returns the token) and ``.set("Authorization", `Bearer ${token}`)``. Auth
+  failure cases: no token, tampered token, expired token (`jwt.sign(..., { expiresIn: -10 })`),
+  token signed with another secret. `boardIdByTitle(title)` finds a seeded board's random id.
+- Seeded rows share one `created_at`, so assert on *which* rows come back (sort before comparing)
+  unless the test is specifically about ordering.
 
 ## CI (`.github/workflows/pipeline.yml`)
 
-- Runs on push to `main` and on PRs into `main`. Two jobs: `deployment_pipeline` (server) and
-  `client`.
+- Workflow "Deployment Pipeline"; runs on push to `main` and on PRs into `main`. Two jobs that run
+  in parallel: `server` and `client`.
 - The server job starts a `postgres:16` service container (`whiteboard_test`, user/password `postgres`), sets the
   DB variables plus `DB_SSL=false` and a throwaway `JWT_SECRET` in `env:`, runs `npm ci`, lint,
   `psql -f src/db/schema.sql`, then `npm test`. There is no `.env.test` in CI.
@@ -274,15 +343,21 @@ server/src/
 | GET | `/api/users/:id` | 400 if not a UUID, 404 if no user |
 | POST | `/api/users` | Signup `{ username, password }` → 201 public user |
 | POST | `/api/login` | `{ username, password }` → `{ token, id, username }` |
+| GET | `/api/boards` | **Auth.** The logged-in user's boards (`ORDER BY created_at, id`); `[]` if none |
+| GET | `/api/boards/:id` | **Auth.** Any logged-in user. 400 if not a UUID, 404 if no board |
+
+"Auth" = `requireAuth`: 401 "Token missing" without `Authorization: Bearer <token>`, 401 "Invalid
+or expired token" for a bad one.
 
 ## Roadmap (simplest live-whiteboard MVP, no teacher/student roles yet)
 
 Goal: a user creates a whiteboard, shares its link (the board's UUID), and everyone on the board
 sees strokes appear live. HTTP loads existing state; Socket.IO carries live changes.
 
-1. **Boards over HTTP** (next): `boards` table (`id`, `title`, `owner_id` nullable, `created_at`).
-   `POST /api/boards`, `GET /api/boards`, `GET /api/boards/:id`, `DELETE /api/boards/:id`.
-   First step: `POST /api/boards` + `GET /api/boards/:id`, with tests.
+1. **Boards over HTTP** (in progress): `boards` table done. Done: `GET /api/boards` (own boards)
+   and `GET /api/boards/:id`, both behind `requireAuth`, with tests. Next: `POST /api/boards`
+   (`validateBody(NewBoardSchema)`, owner from `res.locals.user.id`, title defaults to
+   "Untitled board", 201). Later: `DELETE /api/boards/:id`.
 2. **Strokes over HTTP**: `strokes` table (`board_id` → boards ON DELETE CASCADE, `points` jsonb,
    `color`, `width`, `created_by` nullable, `created_at`, index on `board_id`).
    `GET /api/boards/:id` returns the board with its strokes; temporary
@@ -291,15 +366,16 @@ sees strokes appear live. HTTP loads existing state; Socket.IO carries live chan
    `stroke:create` → save via the same service → broadcast `stroke:created`. Tests with
    `socket.io-client`.
 4. **Frontend** in `client/`: React + Vite + TS, React Router (Data mode), axios, react-konva,
-   socket.io-client. Done: tooling, layout + nav bar, login form calling `/api/login` with error
-   messages. Next: store the user/token and redirect after login, then logged-in nav
-   (username + Logout), then board pages.
+   socket.io-client. Done: tooling, layout + nav bar, login form with error messages, user saved
+   to `localStorage`, redirect to a placeholder `/dashboard`. Next: Dashboard lists the user's
+   boards (`GET /api/boards` with the token) and a "Create board" button, then a `boards/:id`
+   page. Postponed: logged-in nav bar and Logout.
 5. **Polish**: live stroke previews, undo own stroke, clear board, presence, colors/widths.
 6. **Later**: auth on boards, teacher/student roles (per-board membership), classrooms.
 
-**Auth-later design rules** (so login can be added without breaking anything):
-- Owner/author columns are nullable for now (`owner_id`, `created_by`).
-- Services take the acting user's id as a parameter (`createBoard(data, userId)`); routes pass
-  `null` until `requireAuth` exists, then pass the real id. Services and queries don't change.
+**Design rules for auth:**
+- Owner/author columns stay nullable (`owner_id`, `created_by`) so rows survive a deleted user.
+- Services take the acting user's id as a parameter (`createBoard(data, userId)`); routes with
+  `requireAuth` pass `res.locals.user.id`. The id is never part of the request body schema.
 
 Not planned for the MVP: Redis, CRDTs/Yjs, a separate WebSocket server, an ORM, microservices.
