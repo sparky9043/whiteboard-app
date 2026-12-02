@@ -1,8 +1,7 @@
 # Progress Log
 
 A day-by-day record of what was built, taken from the commit history on `main`.
-Dates and times are in **KST (UTC+9)**. PR links go to
-[sparky9043/whiteboard-app](https://github.com/sparky9043/whiteboard-app/pulls?q=is%3Apr).
+PR links go to [sparky9043/whiteboard-app](https://github.com/sparky9043/whiteboard-app/pulls?q=is%3Apr).
 
 | Date | Focus | Commits | PRs merged |
 |---|---|---|---|
