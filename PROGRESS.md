@@ -7,7 +7,7 @@ PR links go to [sparky9043/whiteboard-app](https://github.com/sparky9043/whitebo
 |---|---|---|---|
 | [Nov 30, 2026](#november-30-2026) | Backend foundation: users, validation, errors, tests, login | 45 | #1 – #10 |
 | [Dec 1, 2026](#december-1-2026) | Frontend setup, routing, login page; `boards` table | 47 | #11 – #13 |
-| [Dec 2, 2026](#december-2-2026) | Token verification, protected boards endpoints | 16 | #14 – #16 |
+| [Dec 2, 2026](#december-2-2026) | Token verification, protected boards endpoints; Dashboard board list and board page | 37 | #14 – #19 |
 
 The commit counts leave out merge commits.
 
@@ -192,4 +192,4 @@ The commit counts leave out merge commits.
 
 ### Docs
 - Brought `CLAUDE.md` up to date and started this `PROGRESS.md` ([#16](https://github.com/sparky9043/whiteboard-app/pull/16)).
-- Updated `CLAUDE.md` for the Dashboard, TanStack Query and the boards tests, and added the afternoon's work to this log.
+- Updated `CLAUDE.md` for the Dashboard, TanStack Query and the boards tests, and added the afternoon's work to this log ([#19](https://github.com/sparky9043/whiteboard-app/pull/19)).
