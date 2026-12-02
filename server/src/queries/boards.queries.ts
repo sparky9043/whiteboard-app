@@ -6,7 +6,7 @@ const getBoardsByOwnerId = async (ownerId: string) => {
     `SELECT id, title, owner_id AS "ownerId", created_at AS "createdAt"
      FROM boards
      WHERE owner_id = $1
-     ORDER BY created_at;`,
+     ORDER BY created_at, id;`,
     [ownerId]
   );
   return result.rows;
