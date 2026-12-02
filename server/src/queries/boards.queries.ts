@@ -12,4 +12,14 @@ const getBoardsByOwnerId = async (ownerId: string) => {
   return result.rows;
 };
 
-export default { getBoardsByOwnerId };
+const getBoardById = async (id: string): Promise<Board | undefined> => {
+  const result = await pool.query<Board>(
+    `SELECT id, title, owner_id AS "ownerId", created_at AS "createdAt"
+     FROM boards
+     WHERE id = $1;`,
+    [id]
+  );
+  return result.rows[0];
+};
+
+export default { getBoardsByOwnerId, getBoardById };
