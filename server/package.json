@@ -9,6 +9,7 @@
     "test": "NODE_ENV=test node --test --test-concurrency=1 src/tests/**.spec.ts src/tests/**.test.ts",
     "test:users": "NODE_ENV=test node --test src/tests/users.spec.ts",
     "test:login": "NODE_ENV=test node --test src/tests/login.spec.ts",
+    "test:boards": "NODE_ENV=test node --test src/tests/boards.spec.ts",
     "dev": "NODE_ENV=dev node src/index.ts",
     "lint": "eslint .",
     "check": "npm run lint && npm run test",
