@@ -110,7 +110,7 @@ The commit counts leave out merge commits.
 
 ## December 2, 2026
 
-**Theme:** verifying login tokens on the server and the first protected endpoints.
+**Theme:** verifying login tokens on the server and the first protected endpoints. Then, on the frontend, the Dashboard's board list and single board page.
 
 ### Token verification
 - Added `schemas/auth.schema.ts` (`TokenPayloadSchema`) and `types/auth.types.ts` (`TokenPayload`), which describe exactly what a token contains: `{ id, username }`.
@@ -135,14 +135,61 @@ The commit counts leave out merge commits.
   - 400 for an invalid id and 404 for an unknown one
 - The board-list test compares titles regardless of order, because seeded boards share the same `created_at`.
 
+### Dashboard: board list
+- Installed TanStack Query (`@tanstack/react-query`) for fetching server data.
+- `main.tsx` creates one `QueryClient` and wraps the app in `QueryClientProvider`. Its retry rule retries only when the server didn't answer or returned a 5xx, so a 401 or 404 shows its error at once instead of after about 7 seconds of retries.
+- Grouped the dashboard's files in a folder, `pages/Dashboard/`, starting with `Dashboard.tsx` (moved from `pages/Dashboard.tsx`).
+- Dashboard gets a "View Board" link and an `<Outlet />`. A child route `/dashboard/boards` shows the list.
+- `types/boards.types.ts`: the client's `Board` type, with `createdAt` as a string because JSON has no Date type.
+- `services/boards.service.ts`: `getBoards()` reads the saved user and sends `Authorization: Bearer <token>` to `GET /api/boards`. With no saved user, it shows "You need to log in to see your boards." without sending a request.
+- `pages/Dashboard/BoardList.tsx` (first named `Boards`):
+  - fetches with `useQuery(['boards'])`
+  - shows "Loading boards...", the server's error message, "You don't have any boards yet.", or a `<ul>` of boards
+- `pages/Dashboard/BoardItem.tsx`: each board's `<li>` shows its title and a readable created date (for example "Dec 2, 2026, 5:18 AM") in a `<time>` element.
+- Renamed the component inside `BoardList.tsx` from `Boards` to `BoardList` to match its file ([#17](https://github.com/sparky9043/whiteboard-app/pull/17)).
+
+### Dashboard: single board page
+- Clicking a board's title opens it at `/dashboard/boards/:id`, and it **replaces** the list. The dashboard heading and links stay on screen ([#18](https://github.com/sparky9043/whiteboard-app/pull/18)).
+  - `routes.tsx`: `boards` became a parent route **with no element**, with two children: `index` → `BoardList` and `':id'` → `BoardPage`. A route without an element just renders an `<Outlet />`, so only one child shows at a time.
+- New `pages/Dashboard/BoardPage.tsx`:
+  - reads `:id` with `useParams` and fetches with `useQuery(['boards', id])`
+  - shows the title, the created date and a "Back to your boards" link
+  - shows the server's "Invalid board id" (400) or "Board not found" (404) message, with the back link
+- `BoardItem`: the title is now a link to `/dashboard/boards/<id>`.
+- `boards.service.ts`: added `getBoardById(id)`. Both requests share an `authHeader()` helper.
+- Moved the date formatting into `utils/formatDate.ts`, so `BoardItem` and `BoardPage` share it.
+
+### Frontend tests: boards
+- New `client/src/tests/boards.spec.tsx` with 16 tests. The fake data uses the server's seed users and board titles ("Alice's math board", ...). Each test renders the real routes inside a new `QueryClient` with `retry: false`.
+- **Board list** (8 tests, [#17](https://github.com/sparky9043/whiteboard-app/pull/17)):
+  - alice logs in and sees her boards
+  - the token is sent in the `Authorization` header
+  - one `<li>` per board, each with a readable date
+  - bob's 3 boards
+  - the loading, empty, logged-out and rejected-token (401) states
+- **Single board page** (8 tests, [#18](https://github.com/sparky9043/whiteboard-app/pull/18)):
+  - clicking a title replaces the list
+  - the dashboard stays on screen
+  - the board loads from its URL alone
+  - the back link returns to the list
+  - the loading, 400, 404 and logged-out states
+  - new helpers: `mockBoardsApi()` and `serverError()`
+- The client now has 32 tests, all passing. Each new test was checked by breaking the matching code on purpose.
+
 ### Tooling
 - New server scripts: `check` (lint, then test), `ship` (check, then `git push`), and `test:boards`.
 - Renamed the CI workflow to "Deployment Pipeline" and the server job to `server`.
+- The server's `npm start` now sets `NODE_ENV=production`.
+- New client scripts: `check` (lint, then test) and `ship` (check, then `git push`).
 
 ### Decisions
 - Any logged-in user can open any board by its id (a shared link). Ownership isn't checked yet.
 - Logout and a nav bar that changes after login are postponed, to keep the MVP simple.
 - Pinned for later: a `role` column on `users` (student / teacher / admin) and a `board_members` table for per-board permissions.
+- A page made of several components gets its own folder under `pages/`, starting with `pages/Dashboard/`.
+- Naming: `BoardItem` is one row of the list, and a page for one route is called `<Name>Page` (`BoardPage`).
+- Server data on the frontend is fetched with TanStack Query rather than `useEffect` and `useState`.
 
 ### Docs
 - Brought `CLAUDE.md` up to date and started this `PROGRESS.md` ([#16](https://github.com/sparky9043/whiteboard-app/pull/16)).
+- Updated `CLAUDE.md` for the Dashboard, TanStack Query and the boards tests, and added the afternoon's work to this log.

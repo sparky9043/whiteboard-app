@@ -7,9 +7,11 @@ are not obvious from the code. Keep it up to date when a decision changes or a p
 
 A live collaborative whiteboard web app (eventually for teachers and students). The backend is in
 `server/`. `client/` holds the React + Vite frontend: a nav bar, a placeholder home page, a
-login page that stores the user in `localStorage` and redirects to `/dashboard`, and a
-placeholder Dashboard. The server has users, login (JWT), and read-only boards endpoints
-(`GET /api/boards`, `GET /api/boards/:id`) behind `requireAuth`. No board UI or drawing yet.
+login page that stores the user in `localStorage` and redirects to `/dashboard`, and a Dashboard
+that lists the user's boards (`/dashboard/boards`) and opens one board
+(`/dashboard/boards/:id`), fetched with TanStack Query. The server has users, login (JWT), and
+read-only boards endpoints (`GET /api/boards`, `GET /api/boards/:id`) behind `requireAuth`.
+Boards can't be created from the app yet, and there is no drawing yet.
 
 `PROGRESS.md` is a dated log of what was built each day (from the commit history). Add to it when
 a day's work is merged.
@@ -41,7 +43,7 @@ simple, and build one small feature at a time.
 
 | Command | What it does |
 |---|---|
-| `npm start` | Run the server with `.env` (Supabase) |
+| `npm start` | Run the server with `NODE_ENV=production` and `.env` (Supabase) |
 | `npm run dev` | Run with `.env.dev` (local DB), with morgan request logging |
 | `npm run test` | All tests, one file at a time (`--test-concurrency=1`) |
 | `npm run test:users` / `test:login` / `test:boards` | One test file |
@@ -61,9 +63,12 @@ simple, and build one small feature at a time.
 | `npx tsc -b` | Type-check (project references: `tsconfig.app.json` + `tsconfig.node.json`) |
 | `npm run build` | `tsc -b && vite build` into `dist/` |
 | `npm run preview` | Serve the built `dist/` |
+| `npm run check` | `lint` then `test` |
+| `npm run ship` | `check`, then `git push` |
 
 - React 19, Vite 8, TypeScript (`strict: true` in `tsconfig.app.json`). Files are `.tsx`/`.ts`.
-  Runtime deps: `react-router` (v8, **Data mode**, not Framework mode) and `axios`.
+  Runtime deps: `react-router` (v8, **Data mode**, not Framework mode), `axios`, and
+  `@tanstack/react-query` (v5) for fetching server data.
 - Vite DevTools was removed from `vite.config.ts` and `package.json` on purpose; don't re-add it.
 - `tsconfig.app.json` covers `src/` (types `vite/client`, `vitest/globals`); `tsconfig.node.json`
   covers `vite.config.ts` and `vitest.config.ts`. A new root-level `.ts` config file must be added
@@ -80,14 +85,23 @@ simple, and build one small feature at a time.
 
 ```text
 client/src/
-├── main.tsx               # createRoot + <RouterProvider router={AppRouter} /> (from 'react-router/dom')
+├── main.tsx               # QueryClientProvider (one QueryClient) around <RouterProvider router={AppRouter} />
 ├── AppRouter.tsx          # createBrowserRouter(routes)
 ├── routes.tsx             # the route list (RouteObject[]), shared by the app and the tests
 ├── components/            # Layout.tsx (NavBar + <main><Outlet /></main>), NavBar.tsx (NavLinks)
-├── pages/                 # one component per route: Home.tsx, Login.tsx, Dashboard.tsx
-├── services/<name>.service.ts   # HTTP calls via axios (auth.service.ts: login)
-├── types/<name>.types.ts        # LoginCredentials, LoginResponse
+├── pages/
+│   ├── Home.tsx, Login.tsx
+│   └── Dashboard/         # a page made of several components gets its own folder
+│       ├── Dashboard.tsx  # heading, links ("View Board" → boards), <Outlet />
+│       ├── BoardList.tsx  # /dashboard/boards: useQuery(['boards']) → <ul> of BoardItem
+│       ├── BoardItem.tsx  # one <li>: title as <Link> to the board + readable created date
+│       └── BoardPage.tsx  # /dashboard/boards/:id: useQuery(['boards', id]) → one board
+├── services/<name>.service.ts   # HTTP calls via axios (auth.service.ts: login;
+│                                #   boards.service.ts: getBoards, getBoardById)
+├── types/<name>.types.ts        # users.types.ts: LoginCredentials, LoginResponse;
+│                                #   boards.types.ts: Board
 ├── utils/userStorage.ts   # the only code that touches localStorage: saveUser/loadUser/clearUser
+├── utils/formatDate.ts    # ISO string → "Dec 2, 2026, 5:18 AM" (viewer's locale)
 ├── index.css              # small CSS reset
 └── tests/                 # <name>.spec.tsx, setup.ts
 ```
@@ -96,6 +110,13 @@ client/src/
   `{ path: 'login', element: <Login /> }` and `{ path: 'dashboard', element: <Dashboard /> }`
   (child paths have no leading slash). New pages go in `pages/` and are added as children of the
   layout route. `/dashboard` is not protected yet (a logged-out user can open it).
+- Dashboard's children: `{ path: 'boards', children: [{ index: true, element: <BoardList /> },
+  { path: ':id', element: <BoardPage /> }] }`. `boards` has **no element** on purpose: a route
+  without one just renders `<Outlet />`, so exactly one child (the list *or* one board) fills
+  Dashboard's `<Outlet />` and the board replaces the list. If `boards` had `element: <BoardList />`,
+  `:id` would render inside the list instead.
+- Naming: `BoardItem` is the list row (`<li>`); a whole page for one route is `<Name>Page`
+  (`BoardPage`). Component names match their file names.
 - Login success: `userStorage.saveUser(user)` then `void navigate('/dashboard', { replace: true })`
   (`replace` keeps `/login` out of history; `void` because v8's `navigate` may return a Promise).
 - `routes.tsx` is separate from `AppRouter.tsx` because `react-refresh/only-export-components`
@@ -104,8 +125,26 @@ client/src/
 - Use `<NavLink>`/`<Link>` for navigation (no full reload). `NavLink` sets `aria-current="page"`
   on the active link; `NavLink to="/"` is only active on `/` itself.
 - **Flow: page → service.** Pages hold state and UI; services make the HTTP request and return
-  `response.data` typed with `axios.post<T>` (pages never read axios response objects). Same idea
-  as the server's "types enter at the queries layer".
+  `response.data` typed with `axios.post<T>` / `axios.get<T>` (pages never read axios response
+  objects). Same idea as the server's "types enter at the queries layer".
+- **Server data is read with TanStack Query** (`useQuery({ queryKey, queryFn })`), not
+  `useEffect` + `useState`.
+  - One `QueryClient`, created once in `main.tsx` (outside any component). Its `retry` rule only
+    retries when the server didn't answer or answered 5xx; a 4xx (401, 404) shows its error at
+    once instead of after ~7 s of retries.
+  - Query keys: `['boards']` for the list, `['boards', id]` for one board. They share the
+    `'boards'` prefix so one `invalidateQueries({ queryKey: ['boards'] })` will refresh both
+    after creating/renaming boards later.
+  - Handle the states in order: `isPending` → loading text, `isError` → `<p role="alert">`,
+    empty → a message, then the data. After the first two checks TypeScript knows `data` is
+    defined, so no `?.` is needed.
+  - Lists use the item id as `key`.
+- Protected requests: `boards.service.ts` builds the header with `authHeader()`, which reads the
+  saved user through `userStorage` and returns the `Authorization: Bearer <token>` header, or throws
+  "You need to log in to see your boards." (no request is sent) when nobody is logged in.
+- Read route params with `useParams()`; on a `':id'` route, `useParams() as { id: string }`.
+- Dates from the API are ISO strings: show them with `utils/formatDate.ts` inside
+  `<time dateTime={iso}>`.
 - Forms use controlled inputs (`useState`) with `<label htmlFor>` + `id`. Submit handlers are
   `async` and attached as `onSubmit={(e) => void handleSubmit(e)}` (required by
   `@typescript-eslint/no-misused-promises`). They call `event.preventDefault()` first.
@@ -113,7 +152,9 @@ client/src/
   state and render it in `<p role="alert">`. Server errors are read with
   `axios.isAxiosError<{ error: { message: string } }>(error) && error.response` →
   `error.response.data.error.message`; anything else shows a generic "Something went wrong" message.
-- Client types are separate copies of the server's (e.g. `LoginCredentials`); keep them in sync by hand.
+- Client types are separate copies of the server's (e.g. `LoginCredentials`, `Board`); keep them
+  in sync by hand. Fields that are `Date` on the server are `string` on the client (JSON has no
+  Date type), e.g. `Board.createdAt`.
 - Use `React.SubmitEvent<HTMLFormElement>` for form submit events (`FormEvent` is deprecated in
   React 19's types).
 
@@ -124,7 +165,17 @@ client/src/
   `globals: true`, so `describe`/`it`/`expect`/`vi` need no import. `src/tests/setup.ts` adds
   jest-dom matchers and runs `cleanup()` after each test.
 - One spec file per page or feature in `src/tests/`: `routes.spec.tsx` (which URL shows which
-  page, nav links, navigation), `login.spec.tsx` (form, typing, submit outcomes).
+  page, nav links, navigation), `login.spec.tsx` (form, typing, submit outcomes),
+  `boards.spec.tsx` (board list and single board page: fetching, token header, loading, empty,
+  error and logged-out states, list → board → back).
+- Components that use `useQuery` must render inside a `QueryClientProvider`. `boards.spec.tsx`'s
+  `renderAt(path)` wraps the real `routes` in a **new** `QueryClient({ defaultOptions: { queries:
+  { retry: false } } })` per test, so no cached data leaks between tests and errors show at once.
+- `boards.spec.tsx` fake data uses the server's seed users and board titles ("Alice's math board",
+  …). Helpers: `mockBoardsApi(boards)` answers `GET /api/boards` and `GET /api/boards/:id` by
+  URL (404 for unknown ids); `serverError(status, message)` builds a real `AxiosError` in the
+  server's `{ error: { message } }` shape. Log a user in by writing `loggedInUser` to
+  `localStorage`.
 - Test what the user sees: query by role, label or text (`getByRole`, `getByLabelText`); use
   `findBy...` (awaited) for things that appear after a request, `queryBy...` to assert absence.
 - User actions: `const user = userEvent.setup()` before `render`, then `await user.type/click`.
@@ -136,8 +187,9 @@ client/src/
 - `afterEach` also runs `localStorage.clear()` (jsdom's storage persists between tests).
 - In "nothing happened" tests (e.g. failed login), `await` the visible outcome first (the alert),
   then assert absence (`localStorage` empty, still on `/login`).
-- **No real network in tests.** Fake requests with `vi.spyOn(axios, 'post')` +
-  `mockResolvedValueOnce` / `mockRejectedValueOnce`, with `afterEach(() => vi.restoreAllMocks())`.
+- **No real network in tests.** Fake requests with `vi.spyOn(axios, 'post' | 'get')` +
+  `mockResolvedValueOnce` / `mockRejectedValueOnce` (or `mockImplementation` by URL), with
+  `afterEach(() => vi.restoreAllMocks())`.
   Don't use `vi.mock('axios')`: it fakes `axios.isAxiosError` too, breaking error handling. For
   server errors, reject with a real `new AxiosError(msg, code, undefined, undefined, response)`.
   Spying works through the service layer because every file shares the same `axios` object.
@@ -286,8 +338,9 @@ server/src/
   `board_members (board_id, user_id, role)` table for per-board permissions.
 - **Client token storage (built):** `client/src/utils/userStorage.ts` stores
   `{ token, id, username }` in `localStorage` under `loggedInUser`; `Login` saves it and redirects
-  to `/dashboard`. Not built yet (postponed to keep the MVP simple): a logged-in nav bar,
-  Logout, sending the token on requests, handling 401s, protecting `/dashboard`. Before real
+  to `/dashboard`. `boards.service.ts` sends it as `Authorization: Bearer <token>`. Not built yet
+  (postponed to keep the MVP simple): a logged-in nav bar, Logout, clearing the user or
+  redirecting on a 401 (the page just shows the error), protecting `/dashboard`. Before real
   teachers/students use the app, move to httpOnly cookies (only that module and the server
   change). Never use `dangerouslySetInnerHTML` (XSS could read the token).
 
@@ -367,9 +420,10 @@ sees strokes appear live. HTTP loads existing state; Socket.IO carries live chan
    `socket.io-client`.
 4. **Frontend** in `client/`: React + Vite + TS, React Router (Data mode), axios, react-konva,
    socket.io-client. Done: tooling, layout + nav bar, login form with error messages, user saved
-   to `localStorage`, redirect to a placeholder `/dashboard`. Next: Dashboard lists the user's
-   boards (`GET /api/boards` with the token) and a "Create board" button, then a `boards/:id`
-   page. Postponed: logged-in nav bar and Logout.
+   to `localStorage`, redirect to `/dashboard`, the board list (`/dashboard/boards`) and the
+   single board page (`/dashboard/boards/:id`) with TanStack Query, with tests. Next: a
+   "Create board" button (needs `POST /api/boards`), then drawing on the board page.
+   Postponed: logged-in nav bar and Logout.
 5. **Polish**: live stroke previews, undo own stroke, clear board, presence, colors/widths.
 6. **Later**: auth on boards, teacher/student roles (per-board membership), classrooms.
 
