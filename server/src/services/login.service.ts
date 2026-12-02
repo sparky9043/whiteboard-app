@@ -1,12 +1,10 @@
-import jwt from "jsonwebtoken";
 import usersQueries from "../queries/users.queries.ts";
 import password from "../utils/password.ts";
 import config from "../utils/config.ts";
 import { UnauthorizedError } from "../errors/http.errors.ts";
 import type { LoginCredentials } from "../types/users.types.ts";
+import token from "../utils/token.ts";
 
-// Token lifetime in seconds: 60 seconds * 60 minutes = 3600 seconds = 1 hour
-const TOKEN_EXPIRES_IN_SECONDS = 60 * 60;
 
 const login = async (credentials: LoginCredentials) => {
   const user = await usersQueries.getUserWithPasswordHashByUsername(credentials.username);
@@ -24,13 +22,9 @@ const login = async (credentials: LoginCredentials) => {
     throw new Error("JWT_SECRET is not set");
   }
 
-  const token = jwt.sign(
-    { id: user.id, username: user.username },
-    config.JWT_SECRET,
-    { expiresIn: TOKEN_EXPIRES_IN_SECONDS }
-  );
+  const newToken = token.sign({ id: user.id, username: user.username });
 
-  return { token, id: user.id, username: user.username };
+  return { token: newToken, id: user.id, username: user.username };
 };
 
 export default { login };

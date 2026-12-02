@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken';
-import { TokenPayload } from "../types/auth.types.ts";
+import type { TokenPayload } from "../types/auth.types.ts";
 import config from "./config.ts";
 import { UnauthorizedError } from '../errors/http.errors.ts';
 import { TokenPayloadSchema } from '../schemas/auth.schema.ts';
