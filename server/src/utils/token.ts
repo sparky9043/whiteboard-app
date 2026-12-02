@@ -4,6 +4,7 @@ import config from "./config.ts";
 import { UnauthorizedError } from '../errors/http.errors.ts';
 import { TokenPayloadSchema } from '../schemas/auth.schema.ts';
 
+// Token Expiration in Seconds. Expires in 1 hr = 60 min = 60 min * 60 s/min = 3600 s
 const TOKEN_EXPIRES_IN_SECONDS = 60 * 60;
 
 const getSecret = (): string => {
