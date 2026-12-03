@@ -4,6 +4,10 @@ import type { KonvaEventObject } from 'konva/lib/Node';
 
 type Tool = 'pen' | 'eraser';
 
+// A fixed drawing area, so the board fits on the page instead of being sized from the window
+const BOARD_WIDTH = 800;
+const BOARD_HEIGHT = 500;
+
 interface LineData {
   tool: Tool;
   points: number[];
@@ -53,11 +57,10 @@ const WhiteBoard = () => {
     setLines((prevLines) => prevLines.length ? [...prevLines].slice(0, prevLines.length - 1) : prevLines);
   };
 
-  console.log(lines);
-
   return (
     <div>
       <select
+        aria-label="Tool"
         value={tool}
         onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
           setTool(e.target.value as Tool);
@@ -66,35 +69,40 @@ const WhiteBoard = () => {
         <option value="pen">Pen</option>
         <option value="eraser">Eraser</option>
       </select>
-      <button onClick={handleUndo}>undo</button>
-      <Stage
-        width={window.innerWidth - 100}
-        height={window.innerHeight - 100}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onTouchStart={handleMouseDown}
-        onTouchMove={handleMouseMove}
-        onTouchEnd={handleMouseUp}
-      >
-        <Layer>
-          {/* <Text text="Just start drawing" x={5} y={30} /> */}
-          {lines.map((line, i) => (
-            <Line
-              key={i}
-              points={line.points}
-              stroke="#df4b26"
-              strokeWidth={5}
-              tension={0.5}
-              lineCap="round"
-              lineJoin="round"
-              globalCompositeOperation={
-                line.tool === 'eraser' ? 'destination-out' : 'source-over'
-              }
-            />
-          ))}
-        </Layer>
-      </Stage>
+      <button type="button" onClick={handleUndo}>undo</button>
+      <div style={{ border: '1px solid #ccc', width: BOARD_WIDTH, height: BOARD_HEIGHT }}>
+        <Stage
+          width={BOARD_WIDTH}
+          height={BOARD_HEIGHT}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          // Stop drawing when the mouse leaves the board, or a release outside it is missed
+          // and the line keeps following the mouse when it comes back
+          onMouseLeave={handleMouseUp}
+          onTouchStart={handleMouseDown}
+          onTouchMove={handleMouseMove}
+          onTouchEnd={handleMouseUp}
+        >
+          <Layer>
+            {/* <Text text="Just start drawing" x={5} y={30} /> */}
+            {lines.map((line, i) => (
+              <Line
+                key={i}
+                points={line.points}
+                stroke="#df4b26"
+                strokeWidth={5}
+                tension={0.5}
+                lineCap="round"
+                lineJoin="round"
+                globalCompositeOperation={
+                  line.tool === 'eraser' ? 'destination-out' : 'source-over'
+                }
+              />
+            ))}
+          </Layer>
+        </Stage>
+      </div>
     </div>
   );
 };
