@@ -53,8 +53,6 @@ const WhiteBoard = () => {
     setLines((prevLines) => prevLines.length ? prevLines.slice(0, prevLines.length - 1) : prevLines);
   };
 
-  console.log(lines);
-
   return (
     <div>
       <select
