@@ -49,7 +49,7 @@ const WhiteBoard = () => {
   };
 
   const handleUndo = () => {
-    setLines((prevLines) => prevLines.length ? [...prevLines].slice(0, prevLines.length - 1) : prevLines);
+    setLines((prevLines) => prevLines.length ? prevLines.slice(0, prevLines.length - 1) : prevLines);
   };
 
   return (
