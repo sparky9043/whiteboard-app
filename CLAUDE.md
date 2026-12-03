@@ -12,7 +12,8 @@ that lists the user's boards (`/dashboard/boards`) and opens one board
 (`/dashboard/boards/:id`), fetched with TanStack Query. The board page has a react-konva
 whiteboard (pen, eraser, undo) that only lives in the browser: strokes are not saved yet. The
 server has users, login (JWT), and read-only boards endpoints (`GET /api/boards`,
-`GET /api/boards/:id`) behind `requireAuth`. Boards can't be created from the app yet.
+`GET /api/boards/:id`) and `POST /api/boards` (create), all behind `requireAuth`. The app has
+no "Create board" button yet (`boards.service.ts` `createBoard` is ready for it).
 Deployed on Render as one service: Express serves the API and the built React app.
 
 `PROGRESS.md` is a dated log of what was built each day (from the commit history). Add to it when
@@ -102,9 +103,9 @@ client/src/
 │       ├── BoardItem.tsx  # one <li>: title as <Link> to the board + readable created date
 │       └── BoardPage.tsx  # /dashboard/boards/:id: useQuery(['boards', id]) → title, date, <WhiteBoard />
 ├── services/<name>.service.ts   # HTTP calls via axios (auth.service.ts: login;
-│                                #   boards.service.ts: getBoards, getBoardById)
+│                                #   boards.service.ts: getBoards, getBoardById, createBoard)
 ├── types/<name>.types.ts        # users.types.ts: LoginCredentials, LoginResponse;
-│                                #   boards.types.ts: Board
+│                                #   boards.types.ts: Board, NewBoard, LineData
 ├── utils/userStorage.ts   # the only code that touches localStorage: saveUser/loadUser/clearUser
 ├── utils/formatDate.ts    # ISO string → "Dec 2, 2026, 5:18 AM" (viewer's locale)
 ├── index.css              # small CSS reset
@@ -319,7 +320,9 @@ server/dist/               # build output: the client's built files (gitignored)
 - `NewUser`, `LoginCredentials`: inferred from Zod schemas (`z.infer<typeof Schema>`).
 - `NewUserWithPasswordHash`: what the service passes to the insert query.
 - `Board` { id, title, ownerId: string | null, createdAt }; `NewBoard` { title?: string } from
-  `NewBoardSchema` (title trimmed, 1–100 chars, optional; not used by a route yet).
+  `NewBoardSchema` (title trimmed, 1–100 chars, optional), the body of `POST /api/boards`.
+- `NewBoardWithOwner` { title, ownerId }: what `boardsService.createBoard` passes to the insert
+  query, after defaulting the title to "Untitled board" and taking the owner from the token.
 - `TokenPayload` { id, username }: inferred from `TokenPayloadSchema` (`schemas/auth.schema.ts`).
   It is what a token contains, not a `PublicUser` (no `createdAt`).
 
@@ -454,6 +457,7 @@ server/dist/               # build output: the client's built files (gitignored)
 | POST | `/api/login` | `{ username, password }` → `{ token, id, username }` |
 | GET | `/api/boards` | **Auth.** The logged-in user's boards (`ORDER BY created_at, id`); `[]` if none |
 | GET | `/api/boards/:id` | **Auth.** Any logged-in user. 400 if not a UUID, 404 if no board |
+| POST | `/api/boards` | **Auth.** `{ title? }` → 201 board owned by the token's user; no title → "Untitled board"; blank/over 100 chars/non-string title or no JSON body → 400 (send at least `{}`); a body `ownerId` is ignored |
 | any | other `/api/*` | 404 `{ error: { message: "Unknown endpoint" } }` |
 | GET | any other path | Production only (when `server/dist` exists): the React app's `index.html` |
 
@@ -465,10 +469,10 @@ or expired token" for a bad one.
 Goal: a user creates a whiteboard, shares its link (the board's UUID), and everyone on the board
 sees strokes appear live. HTTP loads existing state; Socket.IO carries live changes.
 
-1. **Boards over HTTP** (in progress): `boards` table done. Done: `GET /api/boards` (own boards)
-   and `GET /api/boards/:id`, both behind `requireAuth`, with tests. Next: `POST /api/boards`
-   (`validateBody(NewBoardSchema)`, owner from `res.locals.user.id`, title defaults to
-   "Untitled board", 201). Later: `DELETE /api/boards/:id`.
+1. **Boards over HTTP** (in progress): `boards` table done. Done: `GET /api/boards` (own boards),
+   `GET /api/boards/:id` and `POST /api/boards` (`requireAuth` → `validateBody(NewBoardSchema)`,
+   owner from `res.locals.user.id`, title defaults to "Untitled board", 201), with tests.
+   Later: `DELETE /api/boards/:id`.
 2. **Strokes over HTTP**: `strokes` table (`board_id` → boards ON DELETE CASCADE, `points` jsonb,
    `color`, `width`, `created_by` nullable, `created_at`, index on `board_id`).
    `GET /api/boards/:id` returns the board with its strokes; temporary
@@ -480,9 +484,9 @@ sees strokes appear live. HTTP loads existing state; Socket.IO carries live chan
    socket.io-client. Done: tooling, layout + nav bar, login form with error messages, user saved
    to `localStorage`, redirect to `/dashboard`, the board list (`/dashboard/boards`) and the
    single board page (`/dashboard/boards/:id`) with TanStack Query, with tests; a local-only
-   react-konva whiteboard on the board page (pen, eraser, undo). Next: save strokes (step 2),
-   load them on the board page and save each stroke on mouse up; a "Create board" button
-   (needs `POST /api/boards`). Postponed: logged-in nav bar and Logout.
+   react-konva whiteboard on the board page (pen, eraser, undo). Next: a "Create board" button
+   (`boardsService.createBoard`, then invalidate `['boards']`); save strokes (step 2), load them
+   on the board page and save each stroke on mouse up. Postponed: logged-in nav bar and Logout.
 5. **Polish**: live stroke previews, undo own stroke, clear board, presence, colors/widths.
 6. **Later**: auth on boards, teacher/student roles (per-board membership), classrooms.
 

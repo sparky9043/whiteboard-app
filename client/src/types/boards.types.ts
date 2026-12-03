@@ -7,6 +7,11 @@ export interface Board {
   createdAt: string;
 }
 
+// What POST /api/boards accepts. Leave title out to get "Untitled board".
+export interface NewBoard {
+  title?: string;
+}
+
 export interface LineData {
   tool: Tool;
   points: number[];
