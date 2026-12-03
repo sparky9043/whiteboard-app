@@ -1,17 +1,12 @@
 import React from 'react';
 import { Stage, Layer, Line } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
-
-type Tool = 'pen' | 'eraser';
+import type { Tool } from '../types/boards.types';
+import type { LineData } from '../types/boards.types';
 
 // A fixed drawing area, so the board fits on the page instead of being sized from the window
 const BOARD_WIDTH = 800;
 const BOARD_HEIGHT = 500;
-
-interface LineData {
-  tool: Tool;
-  points: number[];
-}
 
 const WhiteBoard = () => {
   const [tool, setTool] = React.useState<Tool>('pen');
