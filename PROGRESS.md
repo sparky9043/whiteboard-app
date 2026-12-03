@@ -8,6 +8,7 @@ PR links go to [sparky9043/whiteboard-app](https://github.com/sparky9043/whitebo
 | [Nov 30, 2026](#november-30-2026) | Backend foundation: users, validation, errors, tests, login | 45 | #1 – #10 |
 | [Dec 1, 2026](#december-1-2026) | Frontend setup, routing, login page; `boards` table | 47 | #11 – #13 |
 | [Dec 2, 2026](#december-2-2026) | Token verification, protected boards endpoints; Dashboard board list and board page | 37 | #14 – #19 |
+| [Dec 3, 2026](#december-3-2026) | Deployment to Render, CI deploy job; whiteboard on the board page | 12 | #20 |
 
 The commit counts leave out merge commits.
 
@@ -193,3 +194,64 @@ The commit counts leave out merge commits.
 ### Docs
 - Brought `CLAUDE.md` up to date and started this `PROGRESS.md` ([#16](https://github.com/sparky9043/whiteboard-app/pull/16)).
 - Updated `CLAUDE.md` for the Dashboard, TanStack Query and the boards tests, and added the afternoon's work to this log ([#19](https://github.com/sparky9043/whiteboard-app/pull/19)).
+
+---
+
+## December 3, 2026
+
+**Theme:** getting the app deployed (one Render service serving the API and the React app, deployed from CI), and a first drawable whiteboard on the board page.
+
+### Deployment
+- Chose one Render web service: Express serves both `/api` and the built React app. Frontend and API share one address, so no CORS is needed, and the planned httpOnly cookies and Socket.IO will be simpler. No Vercel and no Docker for now.
+- `server/build_step.sh` is Render's build command. It runs with `set -euo pipefail`, so the build stops at the first failing command:
+  - installs the server
+  - builds the client
+  - moves `client/dist` to `server/dist`
+- Added `dist/` and `build/` to `server/.gitignore`. The build output is never committed.
+- `server/src/app.ts`:
+  - the health check moved from `/` to `/api/health`
+  - any unknown `/api` path now returns a JSON 404, "Unknown endpoint"
+  - when `server/dist` exists, Express serves the built files plus a fallback that sends `index.html` for any other page URL (Express 5's `'/{*splat}'`). That fallback makes refreshing `/dashboard/boards/<id>`, or opening a shared board link, work in production.
+- Render settings:
+  - Root Directory `server`, Build Command `bash build_step.sh`, Start Command `npm start`
+  - `NODE_ENV=production` is set only by `npm start`, not in Render's environment variables. Otherwise `npm ci` would skip the Vite and TypeScript dev dependencies and the client build would fail.
+
+### CI deploy job
+- The `client` job now also runs `npm run build`, so type errors and broken builds fail CI before reaching Render.
+- New `deploy` job:
+  - runs only after **both** `server` and `client` pass (`needs: [server, client]`), and only on a push to `main` (skipped on PRs)
+  - calls Render's deploy hook from the `RENDER_DEPLOY_HOOK_URL` repo secret with `curl --fail`, so a bad hook URL fails the job instead of passing silently
+  - `concurrency: render-deploy`, so two deploys don't overlap
+- Render's own auto-deploy is turned off; deploys now come only from CI.
+
+### Whiteboard
+- Installed `konva` and `react-konva`.
+- New `client/src/components/WhiteBoard.tsx`:
+  - a pen and an eraser (the eraser cuts see-through holes with `destination-out`)
+  - an undo button that drops the last stroke
+  - strokes kept in state as `{ tool, points: [x1, y1, x2, y2, ...] }`
+- Fixes:
+  - drawing stops when the mouse leaves the board (`onMouseLeave`). Before, releasing the button outside the board left the line following the mouse when it came back.
+  - fixed 800×500 board with a border, instead of the window size minus 100 px, which ran off the bottom of the page
+  - removed a `console.log` that ran on every render
+  - labelled the tool picker
+- `BoardPage` shows the whiteboard under "Back to your boards". Strokes are not saved yet ([#20](https://github.com/sparky9043/whiteboard-app/pull/20)).
+- Home page title is now an `<h1>`.
+
+### Tests
+- Showing the whiteboard on `BoardPage` broke 4 tests in `boards.spec.tsx`:
+  - jsdom has no real `<canvas>`, so Konva crashed while rendering ("Cannot set properties of null (setting 'imageSmoothingEnabled')")
+  - React Router then replaced the page with its error screen
+- Fix: `vi.mock('../components/WhiteBoard', ...)` swaps in a placeholder `<div data-testid="whiteboard">` for these tests, which are about fetching and navigation, not drawing.
+- Two new checks: the whiteboard appears on a loaded board, and doesn't appear on the "Board not found" screen. Removing it from `BoardPage`, or showing it on the error screen, each fails a test.
+- Client tests: 32/32 passing ([#20](https://github.com/sparky9043/whiteboard-app/pull/20)).
+
+### Learning
+- How react-konva works:
+  - `<Stage>` is a `<div>`, each `<Layer>` is its own `<canvas>`, and `<Line>` is only painted onto it
+  - the `lines` state array *is* the drawing
+- Why undoing an eraser stroke brings the ink back.
+
+### Docs
+- `CLAUDE.md`: new Deployment and Whiteboard sections, the jsdom canvas note for tests, the CI deploy job, `/api/health`, and the roadmap ([#20](https://github.com/sparky9043/whiteboard-app/pull/20)).
+

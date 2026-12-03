@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import boardsService from "../../services/boards.service";
 import formatDate from "../../utils/formatDate";
+import WhiteBoard from "../../components/WhiteBoard";
 
 const BoardPage = () => {
   // The route is 'boards/:id', so React Router always gives this page an id
@@ -36,6 +37,7 @@ const BoardPage = () => {
         Created <time dateTime={board.createdAt}>{formatDate(board.createdAt)}</time>
       </p>
       <Link to="/dashboard/boards">Back to your boards</Link>
+      <div><WhiteBoard /></div>
     </div>
   );
 };
