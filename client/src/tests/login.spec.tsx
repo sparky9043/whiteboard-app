@@ -23,7 +23,7 @@ describe('Login page', () => {
 
     expect(screen.getByLabelText(/username/i)).toHaveAttribute('type', 'text');
     expect(screen.getByLabelText(/password/i)).toHaveAttribute('type', 'password');
-    expect(screen.getByRole('button', { name: /log in/i })).toHaveAttribute('type', 'submit');
+    expect(screen.getByRole('button', { name: /submit/i })).toHaveAttribute('type', 'submit');   // CHANGED: was /log in/i
   });
 
   it('starts with empty fields', () => {
@@ -54,7 +54,7 @@ describe('Login page', () => {
 
     await user.type(screen.getByLabelText(/username/i), 'alice');
     await user.type(screen.getByLabelText(/password/i), 'password123');
-    await user.click(screen.getByRole('button', { name: /log in/i }));
+    await user.click(screen.getByRole('button', { name: /submit/i }));   // CHANGED: was /log in/i
 
     expect(postSpy).toHaveBeenCalledWith('/api/login', {
       username: 'alice',
@@ -78,7 +78,7 @@ describe('Login page', () => {
 
     await user.type(screen.getByLabelText(/username/i), 'alice');
     await user.type(screen.getByLabelText(/password/i), 'wrongpassword');
-    await user.click(screen.getByRole('button', { name: /log in/i }));
+    await user.click(screen.getByRole('button', { name: /submit/i }));   // CHANGED: was /log in/i
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid username or password');
   });
@@ -88,7 +88,7 @@ describe('Login page', () => {
     const user = userEvent.setup();
     renderLogin();
 
-    await user.click(screen.getByRole('button', { name: /log in/i }));
+    await user.click(screen.getByRole('button', { name: /submit/i }));   // CHANGED: was /log in/i
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/something went wrong/i);
   });
@@ -102,7 +102,7 @@ describe('Login page', () => {
 
     await user.type(screen.getByLabelText(/username/i), 'alice');
     await user.type(screen.getByLabelText(/password/i), 'password123');
-    await user.click(screen.getByRole('button', { name: /log in/i }));
+    await user.click(screen.getByRole('button', { name: /submit/i }));   // CHANGED: was /log in/i
 
     expect(JSON.parse(localStorage.getItem('loggedInUser') ?? 'null')).toEqual({
       token: 'fake-token',
@@ -120,7 +120,7 @@ describe('Login page', () => {
 
     await user.type(screen.getByLabelText(/username/i), 'alice');
     await user.type(screen.getByLabelText(/password/i), 'password123');
-    await user.click(screen.getByRole('button', { name: /log in/i }));
+    await user.click(screen.getByRole('button', { name: /submit/i }));   // CHANGED: was /log in/i
 
     expect(await screen.findByText(/dashboard page/i)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/dashboard');
@@ -141,11 +141,10 @@ describe('Login page', () => {
 
     await user.type(screen.getByLabelText(/username/i), 'alice');
     await user.type(screen.getByLabelText(/password/i), 'wrongpassword');
-    await user.click(screen.getByRole('button', { name: /log in/i }));
+    await user.click(screen.getByRole('button', { name: /submit/i }));   // CHANGED: was /log in/i
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid username or password');
     expect(localStorage.getItem('loggedInUser')).toBeNull();
     expect(router.state.location.pathname).toBe('/login');
   });
 });
-

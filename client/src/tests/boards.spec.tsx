@@ -102,7 +102,7 @@ describe('Board list', () => {
 
     await user.type(screen.getByLabelText(/username/i), 'alice');
     await user.type(screen.getByLabelText(/password/i), 'password123');
-    await user.click(screen.getByRole('button', { name: /log in/i }));
+    await user.click(screen.getByRole('button', { name: /submit/i }));
     await user.click(await screen.findByRole('link', { name: /view board/i }));
 
     expect(router.state.location.pathname).toBe('/dashboard/boards');
