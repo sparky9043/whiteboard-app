@@ -68,15 +68,6 @@ const WhiteBoard = () => {
         <option value="eraser">Eraser</option>
       </select>
       <button type="button" onClick={handleUndo}>undo</button>
-      <select
-        value={penColor}
-        onChange={(e) => setPenColor(e.target.value)}
-      >
-        <option value="black">black</option>
-        <option value="red">red</option>
-        <option value="green">green</option>
-        <option value="yellow">yellow</option>
-      </select>
       <input
         type="color"
         value={penColor}
