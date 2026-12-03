@@ -91,3 +91,22 @@ jobs:
 
       - name: Run tests
         run: npm test
+        
+      - name: Build
+        run: npm run build
+
+  # runs only after BOTH jobs pass, and only for pushes to main (not PRs)
+  deploy:
+    needs: [server, client]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Trigger Render deploy
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: curl --fail --silent --show-error "$RENDER_DEPLOY_HOOK_URL"
+
+    concurrency:
+      group: render-deploy
+      cancel-in-progress: false
