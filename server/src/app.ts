@@ -11,7 +11,7 @@ if (process.env.NODE_ENV === 'dev') {
   app.use(morgan('dev'));
 }
 
-app.use(express.static('dist'))
+app.use(express.static('dist'));
 
 app.use(express.json());
 app.use(middleware.tokenExtractor);
