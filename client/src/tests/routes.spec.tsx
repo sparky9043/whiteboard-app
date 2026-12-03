@@ -12,14 +12,14 @@ describe('AppRouter', () => {
   it('renders the home page at /', () => {
     renderAt('/');
 
-    expect(screen.getByText(/this is the home page/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /welcome to pixelboard/i })).toBeInTheDocument();
   });
 
   it('renders the login page at /login', () => {
     renderAt('/login');
 
     expect(screen.getByRole('heading', { name: /login/i })).toBeInTheDocument();
-    expect(screen.queryByText(/this is the home page/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /welcome to pixelboard/i })).not.toBeInTheDocument();
   });
 
   it.each(['/', '/login'])('shows the nav bar with Home and Login links at %s', (path) => {
@@ -42,7 +42,7 @@ describe('AppRouter', () => {
     await userEvent.click(screen.getByRole('link', { name: /login/i }));
 
     expect(screen.getByRole('heading', { name: /login/i })).toBeInTheDocument();
-    expect(screen.queryByText(/this is the home page/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /welcome to pixelboard/i })).not.toBeInTheDocument();
   });
 
   it('goes back to the home page when the Home link is clicked', async () => {
@@ -50,7 +50,7 @@ describe('AppRouter', () => {
 
     await userEvent.click(screen.getByRole('link', { name: /home/i }));
 
-    expect(screen.getByText(/this is the home page/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /welcome to pixelboard/i })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /login/i })).not.toBeInTheDocument();
   });
 });
