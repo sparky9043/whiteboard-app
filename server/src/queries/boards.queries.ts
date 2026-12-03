@@ -1,5 +1,5 @@
 import pool from "../db/pool.ts";
-import type { Board } from "../types/boards.types.ts";
+import type { Board, NewBoardWithOwner } from "../types/boards.types.ts";
 
 const getBoardsByOwnerId = async (ownerId: string) => {
   const result = await pool.query<Board>(
@@ -22,4 +22,15 @@ const getBoardById = async (id: string): Promise<Board | undefined> => {
   return result.rows[0];
 };
 
-export default { getBoardsByOwnerId, getBoardById };
+// An INSERT ... RETURNING always gives back exactly one row, so no "| undefined" here
+const createBoard = async (newBoard: NewBoardWithOwner): Promise<Board> => {
+  const result = await pool.query<Board>(
+    `INSERT INTO boards (title, owner_id)
+     VALUES ($1, $2)
+     RETURNING id, title, owner_id AS "ownerId", created_at AS "createdAt";`,
+    [newBoard.title, newBoard.ownerId]
+  );
+  return result.rows[0];
+};
+
+export default { getBoardsByOwnerId, getBoardById, createBoard };

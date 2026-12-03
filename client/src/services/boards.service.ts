@@ -1,6 +1,6 @@
 import axios from "axios";
 import userStorage from "../utils/userStorage";
-import type { Board } from "../types/boards.types";
+import type { Board, NewBoard } from "../types/boards.types";
 
 // The Authorization header for the saved user, or an error if nobody is logged in
 const authHeader = () => {
@@ -27,4 +27,12 @@ const getBoardById = async (id: string) => {
   return response.data;
 };
 
-export default { getBoards, getBoardById };
+// newBoard is the body; the token goes in the headers (the server takes the owner from it)
+const createBoard = async (newBoard: NewBoard = {}) => {
+  const response = await axios.post<Board>('/api/boards', newBoard, {
+    headers: authHeader(),
+  });
+  return response.data;
+};
+
+export default { getBoards, getBoardById, createBoard };

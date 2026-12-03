@@ -198,3 +198,120 @@ void describe("GET /api/boards/:id", () => {
     assert.deepStrictEqual(response.body, { error: { message: "Board not found" } });
   });
 });
+
+void describe("POST /api/boards", () => {
+  const getUserId = async (username: string) => {
+    const { rows: [user] } = await pool.query<{ id: string }>(
+      "SELECT id FROM users WHERE username = $1;",
+      [username]
+    );
+    return user.id;
+  };
+
+  void test("creates a board owned by the logged-in user and saves it", async () => {
+    const token = await loginAs("alice");
+
+    const response = await agent
+      .post("/api/boards")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ title: "Alice's history board" })
+      .expect(201)
+      .expect("Content-Type", /application\/json/);
+
+    const board = response.body as Board;
+    assert.strictEqual(board.title, "Alice's history board");
+    assert.strictEqual(board.ownerId, await getUserId("alice"));
+    assert.ok(board.id);
+
+    const { rows } = await pool.query<{ title: string; owner_id: string }>(
+      "SELECT title, owner_id FROM boards WHERE id = $1;",
+      [board.id]
+    );
+    assert.deepStrictEqual(rows, [{ title: "Alice's history board", owner_id: await getUserId("alice") }]);
+  });
+
+  void test("the new board shows up in the user's board list", async () => {
+    const token = await loginAs("alice");
+
+    await agent
+      .post("/api/boards")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ title: "Brand new board" })
+      .expect(201);
+
+    const response = await agent
+      .get("/api/boards")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+
+    const titles = (response.body as Board[]).map((board) => board.title).sort();
+    assert.deepStrictEqual(titles, ["Alice's math board", "Alice's science board", "Brand new board"]);
+  });
+
+  void test('uses "Untitled board" when no title is sent', async () => {
+    const token = await loginAs("bob");
+
+    const response = await agent
+      .post("/api/boards")
+      .set("Authorization", `Bearer ${token}`)
+      .send({})
+      .expect(201);
+
+    assert.strictEqual((response.body as Board).title, "Untitled board");
+  });
+
+  void test("trims spaces around the title", async () => {
+    const token = await loginAs("bob");
+
+    const response = await agent
+      .post("/api/boards")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ title: "   Bob's science board   " })
+      .expect(201);
+
+    assert.strictEqual((response.body as Board).title, "Bob's science board");
+  });
+
+  void test("ignores an ownerId in the body: the owner always comes from the token", async () => {
+    const token = await loginAs("alice");
+
+    const response = await agent
+      .post("/api/boards")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ title: "Sneaky board", ownerId: await getUserId("bob") })
+      .expect(201);
+
+    assert.strictEqual((response.body as Board).ownerId, await getUserId("alice"));
+  });
+
+  void test("returns 401 without a token and creates nothing", async () => {
+    const response = await agent
+      .post("/api/boards")
+      .send({ title: "No token board" })
+      .expect(401);
+
+    assert.deepStrictEqual(response.body, { error: { message: "Token missing" } });
+    const { rows } = await pool.query("SELECT id FROM boards WHERE title = $1;", ["No token board"]);
+    assert.strictEqual(rows.length, 0);
+  });
+
+  void test("returns 400 for a title that is only spaces", async () => {
+    const token = await loginAs("alice");
+
+    await agent
+      .post("/api/boards")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ title: "   " })
+      .expect(400);
+  });
+
+  void test("returns 400 for a title longer than 100 characters", async () => {
+    const token = await loginAs("alice");
+
+    await agent
+      .post("/api/boards")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ title: "a".repeat(101) })
+      .expect(400);
+  });
+});
