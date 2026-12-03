@@ -8,6 +8,12 @@ import routes from "../routes";
 import type { Board } from "../types/boards.types";
 import type { LoginResponse } from "../types/users.types";
 
+// jsdom has no real <canvas>, so Konva crashes while rendering (getContext('2d') returns null).
+// These tests are about fetching and navigation, not drawing, so BoardPage gets a placeholder.
+vi.mock('../components/WhiteBoard', () => ({
+  default: () => <div data-testid="whiteboard">Whiteboard</div>,
+}));
+
 // Same users and board titles as the server's tests/helper.ts (seedUsers + seedBoards)
 const alice: LoginResponse = {
   token: 'alice-token',
@@ -238,6 +244,7 @@ describe('Single board page', () => {
     const time = screen.getByText(readable(mathBoard.createdAt));
     expect(time.tagName).toBe('TIME');
     expect(time).toHaveAttribute('datetime', mathBoard.createdAt);
+    expect(screen.getByTestId('whiteboard')).toBeInTheDocument();
     expect(getSpy).toHaveBeenCalledTimes(1);
     expect(getSpy).toHaveBeenCalledWith(`/api/boards/${mathBoard.id}`, {
       headers: { Authorization: 'Bearer alice-token' },
@@ -278,6 +285,7 @@ describe('Single board page', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Board not found');
     expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('whiteboard')).not.toBeInTheDocument();
   });
 
   it('asks the user to log in, without calling the server, when no user is saved', async () => {
