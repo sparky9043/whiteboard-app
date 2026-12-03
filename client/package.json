@@ -14,13 +14,15 @@
     "ship": "npm run check && git push"
   },
   "dependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query": "^5.108.4",
     "axios": "^1.21.1",
     "konva": "^10.12.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-konva": "^19.3.2",
-    "react-router": "^8.5.3"
+    "react-router": "^8.5.3",
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
