@@ -49,6 +49,12 @@ const WhiteBoard = () => {
     isDrawing.current = false;
   };
 
+  const handleUndo = () => {
+    setLines((prevLines) => prevLines.length ? [...prevLines].slice(0, prevLines.length - 1) : prevLines);
+  };
+
+  console.log(lines);
+
   return (
     <div>
       <select
@@ -60,6 +66,7 @@ const WhiteBoard = () => {
         <option value="pen">Pen</option>
         <option value="eraser">Eraser</option>
       </select>
+      <button onClick={handleUndo}>undo</button>
       <Stage
         width={window.innerWidth - 100}
         height={window.innerHeight - 100}
