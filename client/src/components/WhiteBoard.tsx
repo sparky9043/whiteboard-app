@@ -12,7 +12,7 @@ const WhiteBoard = () => {
   const [tool, setTool] = useState<Tool>('pen');
   const [lines, setLines] = useState<LineData[]>([]);
   const isDrawing = useRef<boolean>(false);
-  const [penColor, setPenColor] = useState<string>('black');
+  const [penColor, setPenColor] = useState<string>('#000000');
 
   const handleMouseDown = (e: KonvaEventObject<MouseEvent | TouchEvent>) => {
     isDrawing.current = true;
@@ -53,6 +53,8 @@ const WhiteBoard = () => {
     setLines((prevLines) => prevLines.length ? prevLines.slice(0, prevLines.length - 1) : prevLines);
   };
 
+  console.log(lines);
+
   return (
     <div>
       <select
@@ -75,6 +77,11 @@ const WhiteBoard = () => {
         <option value="green">green</option>
         <option value="yellow">yellow</option>
       </select>
+      <input
+        type="color"
+        value={penColor}
+        onChange={(e) => setPenColor(e.target.value)}
+      />
       <div style={{ border: '1px solid #ccc', width: BOARD_WIDTH, height: BOARD_HEIGHT }}>
         <Stage
           width={BOARD_WIDTH}
