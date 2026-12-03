@@ -10,4 +10,5 @@ export interface Board {
 export interface LineData {
   tool: Tool;
   points: number[];
+  color: string;
 }

@@ -12,13 +12,14 @@ const WhiteBoard = () => {
   const [tool, setTool] = useState<Tool>('pen');
   const [lines, setLines] = useState<LineData[]>([]);
   const isDrawing = useRef<boolean>(false);
+  const [penColor, setPenColor] = useState<string>('black');
 
   const handleMouseDown = (e: KonvaEventObject<MouseEvent | TouchEvent>) => {
     isDrawing.current = true;
     const pos = e.target.getStage()?.getPointerPosition();
     if (!pos) return;
 
-    setLines((prevLines) => [...prevLines, { tool, points: [pos.x, pos.y] }]);
+    setLines((prevLines) => [...prevLines, { tool, points: [pos.x, pos.y], color: penColor }]);
   };
 
   const handleMouseMove = (e: KonvaEventObject<MouseEvent | TouchEvent>) => {
@@ -65,6 +66,15 @@ const WhiteBoard = () => {
         <option value="eraser">Eraser</option>
       </select>
       <button type="button" onClick={handleUndo}>undo</button>
+      <select
+        value={penColor}
+        onChange={(e) => setPenColor(e.target.value)}
+      >
+        <option value="black">black</option>
+        <option value="red">red</option>
+        <option value="green">green</option>
+        <option value="yellow">yellow</option>
+      </select>
       <div style={{ border: '1px solid #ccc', width: BOARD_WIDTH, height: BOARD_HEIGHT }}>
         <Stage
           width={BOARD_WIDTH}
@@ -85,7 +95,7 @@ const WhiteBoard = () => {
               <Line
                 key={i}
                 points={line.points}
-                stroke="#df4b26"
+                stroke={line.color}
                 strokeWidth={5}
                 tension={0.5}
                 lineCap="round"
