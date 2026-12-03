@@ -1,17 +1,17 @@
-import React from 'react';
 import { Stage, Layer, Line } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import type { Tool } from '../types/boards.types';
 import type { LineData } from '../types/boards.types';
+import { useRef, useState } from 'react';
 
 // A fixed drawing area, so the board fits on the page instead of being sized from the window
 const BOARD_WIDTH = 800;
 const BOARD_HEIGHT = 500;
 
 const WhiteBoard = () => {
-  const [tool, setTool] = React.useState<Tool>('pen');
-  const [lines, setLines] = React.useState<LineData[]>([]);
-  const isDrawing = React.useRef<boolean>(false);
+  const [tool, setTool] = useState<Tool>('pen');
+  const [lines, setLines] = useState<LineData[]>([]);
+  const isDrawing = useRef<boolean>(false);
 
   const handleMouseDown = (e: KonvaEventObject<MouseEvent | TouchEvent>) => {
     isDrawing.current = true;
