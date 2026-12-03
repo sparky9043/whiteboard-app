@@ -9,9 +9,11 @@ A live collaborative whiteboard web app (eventually for teachers and students). 
 `server/`. `client/` holds the React + Vite frontend: a nav bar, a placeholder home page, a
 login page that stores the user in `localStorage` and redirects to `/dashboard`, and a Dashboard
 that lists the user's boards (`/dashboard/boards`) and opens one board
-(`/dashboard/boards/:id`), fetched with TanStack Query. The server has users, login (JWT), and
-read-only boards endpoints (`GET /api/boards`, `GET /api/boards/:id`) behind `requireAuth`.
-Boards can't be created from the app yet, and there is no drawing yet.
+(`/dashboard/boards/:id`), fetched with TanStack Query. The board page has a react-konva
+whiteboard (pen, eraser, undo) that only lives in the browser: strokes are not saved yet. The
+server has users, login (JWT), and read-only boards endpoints (`GET /api/boards`,
+`GET /api/boards/:id`) behind `requireAuth`. Boards can't be created from the app yet.
+Deployed on Render as one service: Express serves the API and the built React app.
 
 `PROGRESS.md` is a dated log of what was built each day (from the commit history). Add to it when
 a day's work is merged.
@@ -51,6 +53,7 @@ simple, and build one small feature at a time.
 | `npx tsc` | Type-check only (`noEmit`; there is no build step) |
 | `npm run check` | `lint` then `test` |
 | `npm run ship` | `check`, then `git push` (the owner's shortcut for direct pushes) |
+| `bash build_step.sh` | Production build: installs both, builds the client, moves `client/dist` to `server/dist` (see Deployment) |
 
 ## Client (`client/`)
 
@@ -67,8 +70,9 @@ simple, and build one small feature at a time.
 | `npm run ship` | `check`, then `git push` |
 
 - React 19, Vite 8, TypeScript (`strict: true` in `tsconfig.app.json`). Files are `.tsx`/`.ts`.
-  Runtime deps: `react-router` (v8, **Data mode**, not Framework mode), `axios`, and
-  `@tanstack/react-query` (v5) for fetching server data.
+  Runtime deps: `react-router` (v8, **Data mode**, not Framework mode), `axios`,
+  `@tanstack/react-query` (v5) for fetching server data, and `konva` + `react-konva` for the
+  whiteboard.
 - Vite DevTools was removed from `vite.config.ts` and `package.json` on purpose; don't re-add it.
 - `tsconfig.app.json` covers `src/` (types `vite/client`, `vitest/globals`); `tsconfig.node.json`
   covers `vite.config.ts` and `vitest.config.ts`. A new root-level `.ts` config file must be added
@@ -88,14 +92,15 @@ client/src/
 ├── main.tsx               # QueryClientProvider (one QueryClient) around <RouterProvider router={AppRouter} />
 ├── AppRouter.tsx          # createBrowserRouter(routes)
 ├── routes.tsx             # the route list (RouteObject[]), shared by the app and the tests
-├── components/            # Layout.tsx (NavBar + <main><Outlet /></main>), NavBar.tsx (NavLinks)
+├── components/            # Layout.tsx (NavBar + <main><Outlet /></main>), NavBar.tsx (NavLinks),
+│                          #   WhiteBoard.tsx (react-konva drawing board, shown on BoardPage)
 ├── pages/
 │   ├── Home.tsx, Login.tsx
 │   └── Dashboard/         # a page made of several components gets its own folder
 │       ├── Dashboard.tsx  # heading, links ("View Board" → boards), <Outlet />
 │       ├── BoardList.tsx  # /dashboard/boards: useQuery(['boards']) → <ul> of BoardItem
 │       ├── BoardItem.tsx  # one <li>: title as <Link> to the board + readable created date
-│       └── BoardPage.tsx  # /dashboard/boards/:id: useQuery(['boards', id]) → one board
+│       └── BoardPage.tsx  # /dashboard/boards/:id: useQuery(['boards', id]) → title, date, <WhiteBoard />
 ├── services/<name>.service.ts   # HTTP calls via axios (auth.service.ts: login;
 │                                #   boards.service.ts: getBoards, getBoardById)
 ├── types/<name>.types.ts        # users.types.ts: LoginCredentials, LoginResponse;
@@ -145,6 +150,24 @@ client/src/
 - Read route params with `useParams()`; on a `':id'` route, `useParams() as { id: string }`.
 - Dates from the API are ISO strings: show them with `utils/formatDate.ts` inside
   `<time dateTime={iso}>`.
+
+### Whiteboard (`components/WhiteBoard.tsx`)
+
+- react-konva: `<Stage>` creates a `<div>`, each `<Layer>` is its own `<canvas>`, and shapes like
+  `<Line>` are not HTML elements, only painted onto their layer's canvas. **The `lines` state
+  array is the drawing**: change the array and Konva repaints (undo = drop the last item).
+- `lines: { tool: 'pen' | 'eraser', points: number[] }[]`. `points` is a flat list of pairs
+  `[x1, y1, x2, y2, …]` in board coordinates (`getPointerPosition()`, (0,0) = board's top-left).
+  Mouse down adds a line with one point; move (while `isDrawing.current`) appends `[x, y]` to the
+  last line, building new arrays; up/leave sets `isDrawing.current = false`.
+- The eraser is a stroke too, drawn with `globalCompositeOperation: 'destination-out'` (it cuts
+  see-through holes in what is already on the layer). Undoing an eraser stroke brings the ink back.
+- `onMouseLeave={handleMouseUp}` is required: a release outside the Stage is not seen, and the
+  line would keep following the mouse when it comes back.
+- The board is a fixed 800×500 (`BOARD_WIDTH`/`BOARD_HEIGHT`) with a border, not sized from the
+  window. Keep a fixed board size when strokes are saved/shared, so coordinates mean the same
+  thing on every screen.
+- Strokes are local only for now (lost on refresh). Next: save them (roadmap step 2).
 - Forms use controlled inputs (`useState`) with `<label htmlFor>` + `id`. Submit handlers are
   `async` and attached as `onSubmit={(e) => void handleSubmit(e)}` (required by
   `@typescript-eslint/no-misused-promises`). They call `event.preventDefault()` first.
@@ -195,6 +218,12 @@ client/src/
   Spying works through the service layer because every file shares the same `axios` object.
 - Check a new test by breaking the code on purpose: it should fail when the behaviour it covers
   is removed.
+- **jsdom has no real `<canvas>`**: `getContext('2d')` returns `null`, so Konva throws "Cannot set
+  properties of null (setting 'imageSmoothingEnabled')" while rendering, and React Router's error
+  screen replaces the page. Tests that render `BoardPage` replace the whiteboard with
+  `vi.mock('../components/WhiteBoard', () => ({ default: () => <div data-testid="whiteboard">… }))`
+  (in `boards.spec.tsx`; `vi.mock` is hoisted above the imports). Don't install a canvas package
+  for these tests.
 - Canvas drawing (react-konva) can't be tested in jsdom; keep stroke logic in plain functions and
   test those.
 
@@ -231,7 +260,7 @@ client/src/
 
 ```text
 server/src/
-├── app.ts                 # morgan (dev only), express.json(), tokenExtractor, routers, errorHandler last
+├── app.ts                 # morgan (dev only), json, tokenExtractor, /api routes, /api 404, React app, errorHandler
 ├── index.ts               # starts the server
 ├── db/pool.ts             # the single shared pg Pool
 ├── db/schema.sql          # table definitions (source of truth; CI runs it)
@@ -244,6 +273,8 @@ server/src/
 ├── types/express.d.ts     # types for res.locals (token, user); types only
 ├── utils/                 # config.ts, logger.ts, middleware.ts, password.ts, token.ts
 └── tests/                 # <name>.spec.ts, helper.ts
+server/build_step.sh       # production build (Render's build command)
+server/dist/               # build output: the client's built files (gitignored)
 ```
 
 - File names: `<name>.<kind>.ts`, plural feature names (`users.router.ts`, `boards.service.ts`).
@@ -344,6 +375,27 @@ server/src/
   teachers/students use the app, move to httpOnly cookies (only that module and the server
   change). Never use `dangerouslySetInnerHTML` (XSS could read the token).
 
+## Deployment (Render, one web service)
+
+- Render settings: Root Directory `server`; Build Command `bash build_step.sh`; Start Command
+  `npm start` (sets `NODE_ENV=production`, so `.env`/Render variables and Supabase are used).
+- `build_step.sh` (`set -euo pipefail`, runs from `server/`): `rm -rf dist/ ../client/dist/` →
+  `npm ci` → `cd ../client && npm ci && npm run build` → `cd ../server` → `mv ../client/dist/ ./dist/`.
+- **Don't set `NODE_ENV=production` in Render's environment variables**: `npm ci` would skip
+  `devDependencies` and the client build (Vite, TypeScript) would fail. Only `npm start` sets it.
+- `app.ts` order: `/api/health` → `/api/*` routers → `app.use('/api', …)` throws
+  `NotFoundError("Unknown endpoint")` (JSON 404 for any other `/api` path) → **only if `server/dist`
+  exists**: `express.static(dist)` and the SPA fallback `app.get('/{*splat}', …)` sending
+  `index.html` (Express 5 syntax; `'*'` no longer works). The fallback is what makes refreshing
+  `/dashboard/boards/<id>` or opening a shared link work: React Router routes in the browser, so
+  the server must answer every page URL with `index.html`.
+- In dev and tests `server/dist` doesn't exist, so the frontend isn't served by Express (use the
+  Vite dev server on 5173, which proxies `/api`).
+- Deploys are triggered by CI, not by Render's auto-deploy (turned off): the `deploy` job calls the
+  Render deploy hook (repo secret `RENDER_DEPLOY_HOOK_URL`) after both test jobs pass on a push to
+  `main` (see CI).
+- Socket.IO (roadmap step 3) will run in this same service.
+
 ## Environments and config
 
 - `utils/config.ts` loads `.env.test` when `NODE_ENV=test`, `.env.dev` when `NODE_ENV=dev`,
@@ -378,26 +430,32 @@ server/src/
 
 ## CI (`.github/workflows/pipeline.yml`)
 
-- Workflow "Deployment Pipeline"; runs on push to `main` and on PRs into `main`. Two jobs that run
-  in parallel: `server` and `client`.
+- Workflow "Deployment Pipeline"; runs on push to `main` and on PRs into `main`. Jobs: `server`
+  and `client` run in parallel; `deploy` runs after both (`needs: [server, client]`).
 - The server job starts a `postgres:16` service container (`whiteboard_test`, user/password `postgres`), sets the
   DB variables plus `DB_SSL=false` and a throwaway `JWT_SECRET` in `env:`, runs `npm ci`, lint,
   `psql -f src/db/schema.sql`, then `npm test`. There is no `.env.test` in CI.
 - New tables must be in `schema.sql` or CI tests will fail.
-- A second job, `client`, runs in parallel in `client/` (no database): `npm ci`, `npm run lint`,
-  `npm test`. Not yet in CI: `npx tsc -b` and `npm run build`.
+- The `client` job runs in `client/` (no database): `npm ci`, `npm run lint`, `npm test`,
+  `npm run build` (which runs `tsc -b`, so type errors fail CI before they reach Render).
+- The `deploy` job only runs for a **push to `main`** (`github.event_name == 'push'`), never on PRs
+  (shows as skipped). It runs `curl --fail --silent --show-error "$RENDER_DEPLOY_HOOK_URL"`
+  (`--fail` so a bad hook URL or Render error fails the job; plain `curl` exits 0 on a 404), with
+  `concurrency: render-deploy` so two deploys don't overlap.
 
 ## Current API
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/` | Health check, returns `ok` |
+| GET | `/api/health` | Health check, returns `ok` (was `GET /`; `/` now serves the React app in production) |
 | GET | `/api/users` | All users (public fields). Dev helper; protect or remove once auth is used |
 | GET | `/api/users/:id` | 400 if not a UUID, 404 if no user |
 | POST | `/api/users` | Signup `{ username, password }` → 201 public user |
 | POST | `/api/login` | `{ username, password }` → `{ token, id, username }` |
 | GET | `/api/boards` | **Auth.** The logged-in user's boards (`ORDER BY created_at, id`); `[]` if none |
 | GET | `/api/boards/:id` | **Auth.** Any logged-in user. 400 if not a UUID, 404 if no board |
+| any | other `/api/*` | 404 `{ error: { message: "Unknown endpoint" } }` |
+| GET | any other path | Production only (when `server/dist` exists): the React app's `index.html` |
 
 "Auth" = `requireAuth`: 401 "Token missing" without `Authorization: Bearer <token>`, 401 "Invalid
 or expired token" for a bad one.
@@ -421,9 +479,10 @@ sees strokes appear live. HTTP loads existing state; Socket.IO carries live chan
 4. **Frontend** in `client/`: React + Vite + TS, React Router (Data mode), axios, react-konva,
    socket.io-client. Done: tooling, layout + nav bar, login form with error messages, user saved
    to `localStorage`, redirect to `/dashboard`, the board list (`/dashboard/boards`) and the
-   single board page (`/dashboard/boards/:id`) with TanStack Query, with tests. Next: a
-   "Create board" button (needs `POST /api/boards`), then drawing on the board page.
-   Postponed: logged-in nav bar and Logout.
+   single board page (`/dashboard/boards/:id`) with TanStack Query, with tests; a local-only
+   react-konva whiteboard on the board page (pen, eraser, undo). Next: save strokes (step 2),
+   load them on the board page and save each stroke on mouse up; a "Create board" button
+   (needs `POST /api/boards`). Postponed: logged-in nav bar and Logout.
 5. **Polish**: live stroke previews, undo own stroke, clear board, presence, colors/widths.
 6. **Later**: auth on boards, teacher/student roles (per-board membership), classrooms.
 
