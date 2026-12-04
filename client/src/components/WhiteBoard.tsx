@@ -13,13 +13,21 @@ const WhiteBoard = () => {
   const [lines, setLines] = useState<LineData[]>([]);
   const isDrawing = useRef<boolean>(false);
   const [penColor, setPenColor] = useState<string>('#000000');
+  const [penWidth, setPenWidth] = useState<number>(3);
 
   const handleMouseDown = (e: KonvaEventObject<MouseEvent | TouchEvent>) => {
     isDrawing.current = true;
     const pos = e.target.getStage()?.getPointerPosition();
     if (!pos) return;
 
-    setLines((prevLines) => [...prevLines, { tool, points: [pos.x, pos.y], color: penColor }]);
+    setLines((prevLines) => [...prevLines,
+      {
+        tool,
+        points: [pos.x, pos.y],
+        color: penColor,
+        width: penWidth,
+      }
+    ]);
   };
 
   const handleMouseMove = (e: KonvaEventObject<MouseEvent | TouchEvent>) => {
@@ -62,22 +70,31 @@ const WhiteBoard = () => {
       <button onClick={handleClearWhiteBoard}>
         clear
       </button>
-      <select
-        aria-label="Tool"
-        value={tool}
-        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
-          setTool(e.target.value as Tool);
-        }}
-      >
-        <option value="pen">Pen</option>
-        <option value="eraser">Eraser</option>
-      </select>
-      <button type="button" onClick={handleUndo}>undo</button>
-      <input
-        type="color"
-        value={penColor}
-        onChange={(e) => setPenColor(e.target.value)}
-      />
+      <div>
+        <select
+          aria-label="Tool"
+          value={tool}
+          onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
+            setTool(e.target.value as Tool);
+          }}
+          >
+          <option value="pen">Pen</option>
+          <option value="eraser">Eraser</option>
+        </select>
+        <button type="button" onClick={handleUndo}>undo</button>
+        <input
+          type="color"
+          value={penColor}
+          onChange={(e) => setPenColor(e.target.value)}
+          />
+        <input
+          type="range"
+          min="1"
+          max="10"
+          value={String(penWidth)}
+          onChange={(e) => setPenWidth(Number(e.target.value))}
+        />
+      </div>
       <div style={{ border: '1px solid #ccc', width: BOARD_WIDTH, height: BOARD_HEIGHT }}>
         <Stage
           width={BOARD_WIDTH}
@@ -99,7 +116,7 @@ const WhiteBoard = () => {
                 key={i}
                 points={line.points}
                 stroke={line.color}
-                strokeWidth={5}
+                strokeWidth={line.width}
                 tension={0.5}
                 lineCap="round"
                 lineJoin="round"
