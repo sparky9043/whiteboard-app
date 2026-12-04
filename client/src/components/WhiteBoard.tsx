@@ -8,6 +8,8 @@ import { useRef, useState } from 'react';
 const BOARD_WIDTH = 800;
 const BOARD_HEIGHT = 500;
 
+const getTimestampNow = () => new Date(Date.now()).toISOString();
+
 const WhiteBoard = () => {
   const [tool, setTool] = useState<Tool>('pen');
   const [lines, setLines] = useState<LineData[]>([]);
@@ -26,6 +28,7 @@ const WhiteBoard = () => {
         points: [pos.x, pos.y],
         color: penColor,
         width: penWidth,
+        createdAt: getTimestampNow(),
       }
     ]);
   };
@@ -47,6 +50,7 @@ const WhiteBoard = () => {
       const updatedLine: LineData = {
         ...lastLine,
         points: lastLine.points.concat([point.x, point.y]),
+        createdAt: getTimestampNow(),
       };
 
       return [...prevLines.slice(0, -1), updatedLine];
