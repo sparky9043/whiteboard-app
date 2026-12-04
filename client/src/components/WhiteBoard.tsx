@@ -51,7 +51,7 @@ const WhiteBoard = () => {
 
   const handleClearWhiteBoard = () => {
     setLines([] satisfies LineData[]);
-  }
+  };
 
   const handleUndo = () => {
     setLines((prevLines) => prevLines.length ? prevLines.slice(0, prevLines.length - 1) : prevLines);
