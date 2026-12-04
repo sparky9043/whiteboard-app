@@ -54,7 +54,9 @@ const WhiteBoard = () => {
   };
 
   const handleMouseUp = () => {
-    isDrawing.current = false;
+    if (isDrawing.current) {
+      isDrawing.current = false;
+    }
   };
 
   const handleClearWhiteBoard = () => {
