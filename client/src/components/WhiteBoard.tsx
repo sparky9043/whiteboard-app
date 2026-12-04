@@ -67,10 +67,13 @@ const WhiteBoard = () => {
 
   return (
     <div>
-      <button onClick={handleClearWhiteBoard}>
-        clear
-      </button>
-      <div>
+      <div className='flex p-2 gap-4'>
+        <button
+          className="px-2 rounded-md bg-stone-200 active:bg-stone-300 cursor-pointer shadow shadow-stone-600"
+          onClick={handleClearWhiteBoard}
+        >
+          clear
+        </button>
         <select
           aria-label="Tool"
           value={tool}
@@ -82,18 +85,27 @@ const WhiteBoard = () => {
           <option value="eraser">Eraser</option>
         </select>
         <button type="button" onClick={handleUndo}>undo</button>
-        <input
-          type="color"
-          value={penColor}
-          onChange={(e) => setPenColor(e.target.value)}
+        <div className="flex flex-col gap-2 justify-center items-center">
+          <label htmlFor="color">Pen Color</label>
+          <input
+            className="shadow shadow-stone-500"
+            id="color"
+            type="color"
+            value={penColor}
+            onChange={(e) => setPenColor(e.target.value)}
+            />
+        </div>
+        <span className="flex flex-col gap-4 justify-center items-center">
+          <label htmlFor="width">Pen Width {penWidth}</label>
+          <input
+            id="width"
+            type="range"
+            min="1"
+            max="10"
+            value={String(penWidth)}
+            onChange={(e) => setPenWidth(Number(e.target.value))}
           />
-        <input
-          type="range"
-          min="1"
-          max="10"
-          value={String(penWidth)}
-          onChange={(e) => setPenWidth(Number(e.target.value))}
-        />
+        </span>
       </div>
       <div style={{ border: '1px solid #ccc', width: BOARD_WIDTH, height: BOARD_HEIGHT }}>
         <Stage
