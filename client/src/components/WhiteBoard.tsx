@@ -49,12 +49,19 @@ const WhiteBoard = () => {
     isDrawing.current = false;
   };
 
+  const handleClearWhiteBoard = () => {
+    setLines([] satisfies LineData[]);
+  }
+
   const handleUndo = () => {
     setLines((prevLines) => prevLines.length ? prevLines.slice(0, prevLines.length - 1) : prevLines);
   };
 
   return (
     <div>
+      <button onClick={handleClearWhiteBoard}>
+        clear
+      </button>
       <select
         aria-label="Tool"
         value={tool}
