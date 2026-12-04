@@ -8,7 +8,7 @@ PR links go to [sparky9043/whiteboard-app](https://github.com/sparky9043/whitebo
 | [Nov 30, 2026](#november-30-2026) | Backend foundation: users, validation, errors, tests, login | 45 | #1 – #10 |
 | [Dec 1, 2026](#december-1-2026) | Frontend setup, routing, login page; `boards` table | 47 | #11 – #13 |
 | [Dec 2, 2026](#december-2-2026) | Token verification, protected boards endpoints; Dashboard board list and board page | 37 | #14 – #19 |
-| [Dec 3, 2026](#december-3-2026) | Deployment to Render, CI deploy job; whiteboard on the board page | 12 | #20 |
+| [Dec 3, 2026](#december-3-2026) | Deployment to Render, CI deploy job; whiteboard on the board page; Tailwind + Stitch design (home, login); `POST /api/boards` | 25 | #20 – #22 |
 
 The commit counts leave out merge commits.
 
@@ -199,7 +199,7 @@ The commit counts leave out merge commits.
 
 ## December 3, 2026
 
-**Theme:** getting the app deployed (one Render service serving the API and the React app, deployed from CI), and a first drawable whiteboard on the board page.
+**Theme:** getting the app deployed (one Render service serving the API and the React app, deployed from CI), and a first drawable whiteboard on the board page. Later: pen colours, Tailwind with a Stitch design for the home and login pages, and creating boards on the server.
 
 ### Deployment
 - Chose one Render web service: Express serves both `/api` and the built React app. Frontend and API share one address, so no CORS is needed, and the planned httpOnly cookies and Socket.IO will be simpler. No Vercel and no Docker for now.
@@ -246,12 +246,61 @@ The commit counts leave out merge commits.
 - Two new checks: the whiteboard appears on a loaded board, and doesn't appear on the "Board not found" screen. Removing it from `BoardPage`, or showing it on the error screen, each fails a test.
 - Client tests: 32/32 passing ([#20](https://github.com/sparky9043/whiteboard-app/pull/20)).
 
+### Whiteboard: pen colours and cleanup
+- Moved the `Tool` and `LineData` types into `client/src/types/boards.types.ts`.
+- `WhiteBoard.tsx` now imports `useState` and `useRef` by name instead of `React`, and undo no longer copies the array before `slice` (`slice` already returns a new one).
+- Pen colours:
+  - every line stores its own `color`, drawn with `stroke={line.color}`
+  - a colour wheel (`<input type="color">`) picks it
+  - the earlier named-colour dropdown was removed
+- The `console.log(lines)` that was removed earlier came back with these edits, and was removed again.
+
+### Styling: Tailwind and the Stitch design
+- Installed Tailwind CSS v4 with the `@tailwindcss/vite` plugin. Stitch design exports are kept in `client/design/` (gitignored).
+- Applied the Stitch "PixelBoard" design to the home page ([#21](https://github.com/sparky9043/whiteboard-app/pull/21)):
+  - `index.css`: the design's colours, spacing, fonts, text sizes and offset shadows as Tailwind v4 `@theme` tokens, translated from Stitch's Tailwind v3 config; body styles; a `pixel-button` utility for the raised buttons. Tailwind's reset (Preflight) is now on.
+  - `index.html`: JetBrains Mono, Space Mono and the Material Symbols icon font from Google Fonts; title "PixelBoard"; removed a broken stylesheet link.
+  - `NavBar`: fixed header with the logo, nav links (the current page is highlighted) and an avatar. `Layout`: room for the fixed header, plus a footer.
+  - `Home`: badge, "Welcome to PixelBoard", text, **Start Drawing** (→ `/dashboard/boards`) and **Sign In** (→ `/login`).
+  - New `PixelPreview`: the design's 16×8 pixel-grid toy, rebuilt with React state (pen, erase, 4 colours, Clear, click and drag). It isn't saved anywhere.
+  - New `Icon`: Material Symbols icons with `aria-hidden`, so an icon's name ("brush") doesn't end up in a button's name.
+  - `routes.spec.tsx` now finds the home page by its "Welcome to PixelBoard" heading.
+- Side effect of Preflight: pages that aren't styled yet (dashboard, board page) look plainer until they get the design.
+
+### Login page redesign
+- `Login.tsx` styled with the design: a dotted background, a card with an offset shadow, labelled inputs, and a **Submit** button.
+- Fixes that came with it:
+  - the error message is a `<p role="alert">` again (it had become an `<h2>`, which screen readers don't announce and the tests couldn't find)
+  - `onSubmit={(e) => void handleSubmit(e)}` fixes a lint error that would have failed CI
+  - the 4-second auto-hide moved into a `useEffect` with `clearTimeout`. Before, a second failed login within 4 seconds had its message wiped after about 1 second by the first error's timer.
+- Tests: the 8 button lookups changed from "Log in" to "Submit" (7 in `login.spec.tsx`, 1 in `boards.spec.tsx`). Client tests: 32/32 passing.
+
+### Creating boards: `POST /api/boards`
+- New endpoint that creates a board owned by the logged-in user ([#22](https://github.com/sparky9043/whiteboard-app/pull/22)):
+  - router: `requireAuth`, then `validateBody(NewBoardSchema)`; responds with 201
+  - service: `createBoard(newBoard, userId)`; the title defaults to "Untitled board"
+  - queries: `INSERT ... RETURNING`
+- The owner always comes from the token, never the body. A body `ownerId` is stripped by `validateBody`, and a test checks that.
+- New server type `NewBoardWithOwner` (what the service passes to the query). The server's board types now use `import type`.
+- 8 new server tests:
+  - the board is created and saved with the right owner, and appears in the list
+  - default title, and title trimming
+  - `ownerId` in the body is ignored
+  - 401 without a token
+  - 400 for a blank title or one over 100 characters
+- Server tests: 28/28 passing.
+- Client: a `NewBoard` type and `boardsService.createBoard()`, which sends the title in the body and the token in the `Authorization` header. It's ready for a "Create board" button. A request with no body at all gets a 400, so it always sends at least `{}`.
+
 ### Learning
 - How react-konva works:
   - `<Stage>` is a `<div>`, each `<Layer>` is its own `<canvas>`, and `<Line>` is only painted onto it
   - the `lines` state array *is* the drawing
 - Why undoing an eraser stroke brings the ink back.
+- Tailwind v3 (Stitch's CDN config) compared with v4 (`@theme` in CSS), and why a class silently does nothing when its token is missing.
+- Why a bare `setTimeout` in an event handler can clear the wrong message, and how a `useEffect` cleanup fixes it.
 
 ### Docs
 - `CLAUDE.md`: new Deployment and Whiteboard sections, the jsdom canvas note for tests, the CI deploy job, `/api/health`, and the roadmap ([#20](https://github.com/sparky9043/whiteboard-app/pull/20)).
+- `CLAUDE.md`: `POST /api/boards` in the API table, types and roadmap ([#22](https://github.com/sparky9043/whiteboard-app/pull/22)).
+- `CLAUDE.md`: a new Styling section (Tailwind v4 `@theme`, Stitch tokens, Preflight, icons, fonts, missing tokens to add); whiteboard colours; the error-message and auto-hide conventions; the "Submit" button in tests; and moved the general client conventions out of the Whiteboard section. This log: the rest of today's work.
 

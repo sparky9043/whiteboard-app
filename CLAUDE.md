@@ -6,11 +6,13 @@ are not obvious from the code. Keep it up to date when a decision changes or a p
 ## Project
 
 A live collaborative whiteboard web app (eventually for teachers and students). The backend is in
-`server/`. `client/` holds the React + Vite frontend: a nav bar, a placeholder home page, a
-login page that stores the user in `localStorage` and redirects to `/dashboard`, and a Dashboard
+`server/`. `client/` holds the React + Vite frontend, styled with Tailwind v4 and a Stitch design
+("PixelBoard"): a fixed header and footer, a designed home page, a styled login page that stores
+the user in `localStorage` and redirects to `/dashboard`, and a (still unstyled) Dashboard
 that lists the user's boards (`/dashboard/boards`) and opens one board
 (`/dashboard/boards/:id`), fetched with TanStack Query. The board page has a react-konva
-whiteboard (pen, eraser, undo) that only lives in the browser: strokes are not saved yet. The
+whiteboard (pen, eraser, undo, colour wheel) that only lives in the browser: strokes are not
+saved yet. The
 server has users, login (JWT), and read-only boards endpoints (`GET /api/boards`,
 `GET /api/boards/:id`) and `POST /api/boards` (create), all behind `requireAuth`. The app has
 no "Create board" button yet (`boards.service.ts` `createBoard` is ready for it).
@@ -73,7 +75,7 @@ simple, and build one small feature at a time.
 - React 19, Vite 8, TypeScript (`strict: true` in `tsconfig.app.json`). Files are `.tsx`/`.ts`.
   Runtime deps: `react-router` (v8, **Data mode**, not Framework mode), `axios`,
   `@tanstack/react-query` (v5) for fetching server data, and `konva` + `react-konva` for the
-  whiteboard.
+  whiteboard. Styling: `tailwindcss` v4 via the `@tailwindcss/vite` plugin (in `vite.config.ts`).
 - Vite DevTools was removed from `vite.config.ts` and `package.json` on purpose; don't re-add it.
 - `tsconfig.app.json` covers `src/` (types `vite/client`, `vitest/globals`); `tsconfig.node.json`
   covers `vite.config.ts` and `vitest.config.ts`. A new root-level `.ts` config file must be added
@@ -93,7 +95,9 @@ client/src/
 ├── main.tsx               # QueryClientProvider (one QueryClient) around <RouterProvider router={AppRouter} />
 ├── AppRouter.tsx          # createBrowserRouter(routes)
 ├── routes.tsx             # the route list (RouteObject[]), shared by the app and the tests
-├── components/            # Layout.tsx (NavBar + <main><Outlet /></main>), NavBar.tsx (NavLinks),
+├── components/            # Layout.tsx (fixed NavBar, <main className="pt-16"><Outlet /></main>, footer),
+│                          #   NavBar.tsx (logo, NavLinks, avatar), Icon.tsx (Material Symbols),
+│                          #   PixelPreview.tsx (home page pixel-grid toy, not saved),
 │                          #   WhiteBoard.tsx (react-konva drawing board, shown on BoardPage)
 ├── pages/
 │   ├── Home.tsx, Login.tsx
@@ -108,7 +112,7 @@ client/src/
 │                                #   boards.types.ts: Board, NewBoard, LineData
 ├── utils/userStorage.ts   # the only code that touches localStorage: saveUser/loadUser/clearUser
 ├── utils/formatDate.ts    # ISO string → "Dec 2, 2026, 5:18 AM" (viewer's locale)
-├── index.css              # small CSS reset
+├── index.css              # @import "tailwindcss" (with Preflight) + the design's @theme tokens
 └── tests/                 # <name>.spec.tsx, setup.ts
 ```
 
@@ -152,12 +156,58 @@ client/src/
 - Dates from the API are ISO strings: show them with `utils/formatDate.ts` inside
   `<time dateTime={iso}>`.
 
+- Forms use controlled inputs (`useState`) with `<label htmlFor>` + `id`. Submit handlers are
+  `async` and attached as `onSubmit={(e) => void handleSubmit(e)}` (required by
+  `@typescript-eslint/no-misused-promises`). They call `event.preventDefault()` first.
+- Errors: never rethrow inside an event handler's `catch` (nothing catches it). Store a message in
+  state and render it in `<p role="alert">` (not a heading: `role="alert"` is what screen readers
+  announce and what tests look for).
+- Auto-hiding a message: use a `useEffect` on the message that starts a `setTimeout` and returns
+  `() => clearTimeout(timer)` (as in `Login.tsx`, 4 s). A bare `setTimeout` in the handler leaks
+  timers, and an older timer wipes a newer message early. Server errors are read with
+  `axios.isAxiosError<{ error: { message: string } }>(error) && error.response` →
+  `error.response.data.error.message`; anything else shows a generic "Something went wrong" message.
+- Client types are separate copies of the server's (e.g. `LoginCredentials`, `Board`); keep them
+  in sync by hand. Fields that are `Date` on the server are `string` on the client (JSON has no
+  Date type), e.g. `Board.createdAt`.
+- Use `React.SubmitEvent<HTMLFormElement>` for form submit events (`FormEvent` is deprecated in
+  React 19's types).
+
+### Styling (Tailwind v4 + the Stitch design)
+
+- Designs come from Google Stitch as HTML using Tailwind **v3** from a CDN with a
+  `tailwind.config = {…}` script. The app uses **v4**: the theme lives in `src/index.css` inside
+  `@theme { … }`, and each token creates classes: `--color-primary` → `bg-primary`/`text-primary`,
+  `--spacing-gutter` → `gap-gutter`, `--font-body-md` → `font-body-md`, `--text-label-lg` (+
+  `--text-label-lg--line-height`/`--font-weight`/`--letter-spacing`) → `text-label-lg`. Translate
+  a Stitch config into `@theme` entries; then the design's class names work unchanged.
+- **Only the tokens in use were added.** A Stitch class whose token is missing silently does
+  nothing (no error). Currently missing but used by `Login.tsx`: `font-headline-lg`,
+  `text-headline-lg` (32px/40px, -0.01em, 700, Space Mono) and `text-outline` (`#737686`).
+  Add them to `@theme` when styling with them.
+- Offset shadows: `shadow-pixel-sm`/`shadow-pixel`/`shadow-pixel-lg` (2/4/6px `#1b1b21`) and the
+  `pixel-button` utility (`@utility`: lift on hover, press on click).
+- `@import "tailwindcss"` includes **Preflight** (the reset); the design depends on it. Side effect:
+  unstyled pages (Dashboard, board list, board page, whiteboard toolbar) render plain (headings
+  at body size, no list bullets, native buttons look like text) until they are styled.
+- Fonts (JetBrains Mono, Space Mono) and the Material Symbols icon font load from Google Fonts in
+  `index.html`. Icons: `<Icon name="brush" />` renders the glyph with `aria-hidden="true"`, so the
+  icon's name doesn't become part of a link's or button's accessible name (or break tests).
+- `NavBar` styles the current page with `NavLink`'s `className={({ isActive }) => …}`. The header
+  is `fixed` and 64px tall, so `Layout`'s `<main>` has `pt-16`.
+- Stitch exports are kept in `client/design/` (gitignored). Don't copy Stitch's `<script>` logic
+  as-is: rebuild interactions with React state (see `PixelPreview`).
+- Not taken from Stitch on purpose: hidden scrollbars, dark mode.
+
 ### Whiteboard (`components/WhiteBoard.tsx`)
 
 - react-konva: `<Stage>` creates a `<div>`, each `<Layer>` is its own `<canvas>`, and shapes like
   `<Line>` are not HTML elements, only painted onto their layer's canvas. **The `lines` state
   array is the drawing**: change the array and Konva repaints (undo = drop the last item).
-- `lines: { tool: 'pen' | 'eraser', points: number[] }[]`. `points` is a flat list of pairs
+- Types `Tool` and `LineData` live in `types/boards.types.ts`.
+- `lines: { tool: 'pen' | 'eraser', points: number[], color: string }[]`. Each line keeps the pen
+  colour it was drawn with (`stroke={line.color}`), chosen with an `<input type="color">` (colour
+  wheel; default `#000000`). The tool is still a `<select>`. `points` is a flat list of pairs
   `[x1, y1, x2, y2, …]` in board coordinates (`getPointerPosition()`, (0,0) = board's top-left).
   Mouse down adds a line with one point; move (while `isDrawing.current`) appends `[x, y]` to the
   last line, building new arrays; up/leave sets `isDrawing.current = false`.
@@ -168,19 +218,9 @@ client/src/
 - The board is a fixed 800×500 (`BOARD_WIDTH`/`BOARD_HEIGHT`) with a border, not sized from the
   window. Keep a fixed board size when strokes are saved/shared, so coordinates mean the same
   thing on every screen.
-- Strokes are local only for now (lost on refresh). Next: save them (roadmap step 2).
-- Forms use controlled inputs (`useState`) with `<label htmlFor>` + `id`. Submit handlers are
-  `async` and attached as `onSubmit={(e) => void handleSubmit(e)}` (required by
-  `@typescript-eslint/no-misused-promises`). They call `event.preventDefault()` first.
-- Errors: never rethrow inside an event handler's `catch` (nothing catches it). Store a message in
-  state and render it in `<p role="alert">`. Server errors are read with
-  `axios.isAxiosError<{ error: { message: string } }>(error) && error.response` →
-  `error.response.data.error.message`; anything else shows a generic "Something went wrong" message.
-- Client types are separate copies of the server's (e.g. `LoginCredentials`, `Board`); keep them
-  in sync by hand. Fields that are `Date` on the server are `string` on the client (JSON has no
-  Date type), e.g. `Board.createdAt`.
-- Use `React.SubmitEvent<HTMLFormElement>` for form submit events (`FormEvent` is deprecated in
-  React 19's types).
+- Strokes are local only for now (lost on refresh). Next: save them (roadmap step 2). When saved,
+  `color` must be stored too (the `strokes` table plan already has a `color` column).
+- The toolbar is not styled with the design yet.
 
 ### Client testing
 
@@ -189,7 +229,9 @@ client/src/
   `globals: true`, so `describe`/`it`/`expect`/`vi` need no import. `src/tests/setup.ts` adds
   jest-dom matchers and runs `cleanup()` after each test.
 - One spec file per page or feature in `src/tests/`: `routes.spec.tsx` (which URL shows which
-  page, nav links, navigation), `login.spec.tsx` (form, typing, submit outcomes),
+  page, nav links, navigation; the home page is found by its "Welcome to PixelBoard" heading),
+  `login.spec.tsx` (form, typing, submit outcomes; the button is named **"Submit"**, so tests use
+  `getByRole('button', { name: /submit/i })`),
   `boards.spec.tsx` (board list and single board page: fetching, token header, loading, empty,
   error and logged-out states, list → board → back).
 - Components that use `useQuery` must render inside a `QueryClientProvider`. `boards.spec.tsx`'s
@@ -484,9 +526,11 @@ sees strokes appear live. HTTP loads existing state; Socket.IO carries live chan
    socket.io-client. Done: tooling, layout + nav bar, login form with error messages, user saved
    to `localStorage`, redirect to `/dashboard`, the board list (`/dashboard/boards`) and the
    single board page (`/dashboard/boards/:id`) with TanStack Query, with tests; a local-only
-   react-konva whiteboard on the board page (pen, eraser, undo). Next: a "Create board" button
+   react-konva whiteboard on the board page (pen, eraser, undo, colour wheel); Tailwind v4 with
+   the Stitch design on the header, footer, home page and login page. Next: a "Create board" button
    (`boardsService.createBoard`, then invalidate `['boards']`); save strokes (step 2), load them
-   on the board page and save each stroke on mouse up. Postponed: logged-in nav bar and Logout.
+   on the board page and save each stroke on mouse up; style the dashboard and board pages.
+   Postponed: logged-in nav bar and Logout.
 5. **Polish**: live stroke previews, undo own stroke, clear board, presence, colors/widths.
 6. **Later**: auth on boards, teacher/student roles (per-board membership), classrooms.
 
