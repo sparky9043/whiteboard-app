@@ -17,5 +17,4 @@ export interface LineData {
   points: number[];
   color: string;
   width: number;
-  createdAt: string;
 }
